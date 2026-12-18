@@ -20,6 +20,19 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
+## Data
+
+Events come from [Wikidata](https://www.wikidata.org/) (CC0). `data/events.jsonl` is a committed
+snapshot, so the import and CI never need network access. To refresh it:
+
+```sh
+uv run python -m meanwhile fetch data/events.jsonl
+```
+
+The fetch takes the most-linked items of eleven event types (battles, treaties, earthquakes,
+sieges, outbreaks and more), capped per type so battles don't crowd out the rest, and pages
+through the Wikidata Query Service politely.
+
 ## Schema notes
 
 Historical dates are the hard part, so the `events` table
