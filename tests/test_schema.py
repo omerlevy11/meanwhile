@@ -36,7 +36,7 @@ def test_migrate_twice_is_a_no_op(conn: psycopg.Connection) -> None:
     first = migrate(conn)
     second = migrate(conn)
 
-    assert first == ["001_create_events.sql"]
+    assert first == ["001_create_events.sql", "002_event_places_and_notability.sql"]
     assert second == []
 
 

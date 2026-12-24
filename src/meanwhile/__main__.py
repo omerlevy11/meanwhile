@@ -9,6 +9,7 @@ import psycopg
 
 from meanwhile.db import migrate
 from meanwhile.fetch import EVENT_TYPES, fetch_all, write_snapshot
+from meanwhile.importer import import_snapshot
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -17,6 +18,10 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("migrate", help="apply pending database migrations")
     fetch = commands.add_parser("fetch", help="download events from Wikidata into a snapshot")
     fetch.add_argument("output", type=Path, help="JSONL file to write, e.g. data/events.jsonl")
+    load = commands.add_parser(
+        "import", help="apply migrations, then upsert a snapshot into the database"
+    )
+    load.add_argument("snapshot", type=Path, help="JSONL file to load, e.g. data/events.jsonl")
     args = parser.parse_args(argv)
 
     if args.command == "migrate":
@@ -28,6 +33,12 @@ def main(argv: list[str] | None = None) -> int:
         records = fetch_all(EVENT_TYPES)
         write_snapshot(records, args.output)
         print(f"wrote {len(records)} events to {args.output}")
+    elif args.command == "import":
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+            migrate(conn)
+            result = import_snapshot(conn, args.snapshot)
+            conn.commit()
+        print(f"imported {result.imported} events, skipped {result.skipped} undatable")
     return 0
 
 
