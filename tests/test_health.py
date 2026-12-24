@@ -1,6 +1,8 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from meanwhile.app import app
+from tests.conftest import TEST_DATABASE_URL
 
 
 def test_health_returns_ok() -> None:
@@ -10,3 +12,17 @@ def test_health_returns_ok() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_startup_without_database_url_fails_clearly(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    with pytest.raises(RuntimeError, match="DATABASE_URL is not set"), TestClient(app):
+        pass
+
+
+def test_startup_opens_a_working_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
+
+    with TestClient(app), app.state.pool.connection() as conn:
+        assert conn.execute("SELECT 1").fetchone() == (1,)

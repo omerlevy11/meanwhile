@@ -5,6 +5,7 @@ description = "Explore historical events by place and period: what else was happ
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168.3",
+    "psycopg-pool>=3.3.4",
     "psycopg[binary]>=3.3.10",
     "uvicorn[standard]>=0.58.0",
 ]
