@@ -15,6 +15,10 @@ a { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 45%, 
 a:hover { text-decoration-color: currentColor; }
 :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 button, select, input { font: inherit; color: inherit; }
+/* iOS Safari zooms into a field set below 16px when it gets focus. */
+select, input { font-size: max(16px, 1em); }
+/* Touch screens: Apple's minimum tap target is 44 by 44 points. */
+@media (pointer: coarse) { button, select { min-height: 44px; } }
 h1 { font: 600 clamp(2.4rem, 6vw, 3.6rem)/0.95 var(--serif); margin: 0; letter-spacing: -0.02em;
      font-variation-settings: "opsz" 144; }
 .leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) saturate(.35) brightness(.9) contrast(1.05); }
@@ -22,6 +26,7 @@ h1 { font: 600 clamp(2.4rem, 6vw, 3.6rem)/0.95 var(--serif); margin: 0; letter-s
 .leaflet-control-attribution { background: rgba(14, 22, 38, .8) !important; color: var(--muted); }
 .leaflet-control-attribution a { color: var(--text); }
 .leaflet-bar a { background: var(--surface); color: var(--text); border-color: var(--line); }
+.leaflet-bar a.leaflet-disabled { background: var(--surface); color: var(--line); }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface); color: var(--text); }
 .leaflet-popup-content { margin: 12px 14px; }
 .leaflet-popup-content strong { font-family: var(--serif); font-weight: 600; }

@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -74,3 +75,12 @@ def test_pages_share_one_stylesheet_and_link_to_each_other(client: TestClient) -
     assert 'href="/map"' in home
     assert 'href="/"' in map_page
     assert client.get("/static/site.css").status_code == 200
+
+
+def test_form_controls_are_big_enough_for_phones(client: TestClient) -> None:
+    css = client.get("/static/site.css").text
+
+    # iOS Safari zooms into any field set below 16px when it gets focus.
+    assert re.search(r"select, input \{[^}]*font-size: max\(16px, 1em\)", css)
+    # Apple's minimum tap target is 44 by 44 points.
+    assert re.search(r"@media \(pointer: coarse\) \{[^@]*min-height: 44px", css)

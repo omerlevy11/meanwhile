@@ -37,6 +37,14 @@
            padding: 0 44px; }
   #status { margin: 8px 0 0; color: var(--muted); font-size: .9rem; min-height: 1.3em; }
   .leaflet-popup-content a { color: var(--brass); }
+  @media (pointer: coarse) { .slider button { width: 44px; height: 44px; } input[type=range] { height: 44px; } .scale { padding: 0 54px; } }
+  /* Phones: the panel would cover most of the map and its attribution, so it sits below the map. */
+  @media (max-width: 560px) {
+    .map-wrap { display: flex; flex-direction: column; min-height: 0; }
+    #map { position: relative; inset: auto; height: 46svh; min-height: 260px; }
+    .when { position: static; width: auto; border-radius: 0; border: 0; border-top: 1px solid var(--line);
+            box-shadow: none; backdrop-filter: none; background: var(--surface); }
+  }
 </style>
 </head>
 <body>

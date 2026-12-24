@@ -22,8 +22,9 @@
   .finder input::placeholder { color: var(--muted); }
   .finder button[type=submit] { padding: 11px 18px; border-radius: 10px; border: 0;
                                 background: var(--brass); color: var(--night); font-weight: 600; cursor: pointer; }
-  .try { margin: 10px 0 0; color: var(--muted); font-size: .92rem; }
-  .try button { background: none; border: 0; padding: 0; margin-left: 10px; cursor: pointer;
+  .try { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px;
+         margin: 10px 0 0; color: var(--muted); font-size: .92rem; }
+  .try button { background: none; border: 0; padding: 0; cursor: pointer;
                 color: var(--text); text-decoration: underline; text-underline-offset: 3px;
                 text-decoration-color: var(--line); }
   #results { position: absolute; z-index: 2000; left: 0; right: 0; top: 52px; margin: 0; padding: 6px;
@@ -66,7 +67,7 @@
 
 
   @media (max-width: 760px) {
-    header { grid-template-columns: 1fr; }
+    header { grid-template-columns: minmax(0, 1fr); }
     #event { grid-template-columns: 1fr; }
     .window { text-align: left; }
   }
