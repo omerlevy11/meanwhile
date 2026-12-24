@@ -39,6 +39,20 @@ response also carries a readable `display` date.
     (e.g. `Ancient Rome`, `Italy`). Events with no known place never match these.
   - `limit` (1 to 100, default 20) and `offset`; `next_offset` is null on the last page.
 
+- `GET /events/{id}/meanwhile?years=10&per_region=3`: what else was happening at the
+  time, elsewhere in the world. It compares the event's possible years, widened by
+  `years` (0 to 100) on each side, and for every other region lists the `per_region`
+  (1 to 10) most notable events that overlap that period and share no region with the
+  event. Limits:
+  - Regions come from Wikidata's country to continent links, so they are coarse:
+    Russia and Turkey count as both Europe and Asia. Sharing no region keeps Borodino
+    out of Waterloo's "Asia", but also drops Manzikert (Anatolia) from Hastings'.
+  - An event listed under several other regions can appear in each.
+  - 1,864 events have no region (1,280 of them do have coordinates) and are left out,
+    because we can't say where they happened.
+  - An event that already spans many regions has few regions left to compare with, and
+    the result can be empty: Gaugamela (Africa, Asia, Europe) gets no groups.
+
 ```sh
 curl 'localhost:8000/events?q=siege&from_year=-499&to_year=-400&limit=3'
 ```
@@ -59,6 +73,14 @@ For common filters (a busy period, `Europe`, `Japan`) the planner walks the rank
 index and filters as it goes, which is faster than either filter index. `regions` has no
 index: the rarest region takes 1.6 ms without one, so it isn't worth the upkeep yet.
 `wikidata_id` lookups use the unique constraint's index (0.06 ms).
+
+Meanwhile needs no new index. It reads the events overlapping the period through the
+period index, then ranks them per region with a window function. Without the period
+index the three test cases below took 3.3, 3.2 and 1.5 ms; with it they take 1.3, 2.4 and
+0.2 ms. The cases are Waterloo ±10 years (496 candidates), San Francisco 1906 ±10 years
+(539) and the Gaugamela case, 341 to 321 BCE
+(26 candidates, all sharing a region with it, so the answer is empty). The region condition is a negated overlap
+(`NOT regions && ...`), which a GIN index on `regions` can't serve.
 
 ## Data
 
