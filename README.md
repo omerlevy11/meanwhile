@@ -68,8 +68,9 @@ response also carries a readable `display` date.
 
 - `GET /map/events?west=&south=&east=&north=&from_year=&to_year=&limit=500`: events
   with a known location inside a map area and year range, as GeoJSON
-  (`application/geo+json`), most notable first. `east` may be less than `west` for an
-  area that crosses the antimeridian. `truncated` is true when more matched than
+  (`application/geo+json`), most notable first. Longitudes beyond ±180 wrap, so a map's
+  raw viewport bounds can be sent as they are. A span of 360° or more means the whole
+  world, and `east` less than `west` means the area crosses the antimeridian. `truncated` is true when more matched than
   `limit` (1 to 2,000). Events with no known location are never on the map.
 
 ```sh

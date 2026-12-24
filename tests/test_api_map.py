@@ -89,6 +89,23 @@ def test_area_crossing_the_antimeridian(client: TestClient) -> None:
     assert ids(client, **pacific, from_year=1800, to_year=1900) == ["Q12", "Q13"]
 
 
+@pytest.mark.parametrize(
+    "west,east",
+    [
+        (120, 210),  # raw Leaflet bounds after panning east across the antimeridian
+        (-240, -150),  # the same area, panned west
+    ],
+)
+def test_longitudes_beyond_180_wrap(client: TestClient, west: float, east: float) -> None:
+    area = {"west": west, "south": 0, "east": east, "north": 50}
+    assert ids(client, **area, from_year=1800, to_year=1900) == ["Q12", "Q13"]
+
+
+def test_view_wider_than_the_world_covers_everything(client: TestClient) -> None:
+    area = {"west": -250, "south": -90, "east": 250, "north": 90}
+    assert ids(client, **area, from_year=1815, to_year=1815) == ["Q11", "Q10", "Q12", "Q13", "Q16"]
+
+
 def test_events_without_location_are_never_mapped(client: TestClient) -> None:
     world = {"west": -180, "south": -90, "east": 180, "north": 90}
     assert "Q15" not in ids(client, **world, from_year=-1000, to_year=2000)
@@ -109,7 +126,8 @@ def test_limit_marks_truncated(client: TestClient) -> None:
         {**EUROPE, "from_year": 1900, "to_year": 1800},
         {**EUROPE, "south": 70, "from_year": 1800, "to_year": 1900},
         {**EUROPE, "north": 91, "from_year": 1800, "to_year": 1900},
-        {**EUROPE, "west": -181, "from_year": 1800, "to_year": 1900},
+        {**EUROPE, "west": "inf", "from_year": 1800, "to_year": 1900},
+        {**EUROPE, "east": 2_000_000, "from_year": 1800, "to_year": 1900},
         {**EUROPE, "from_year": 1800, "to_year": 1900, "limit": 0},
         {**EUROPE, "from_year": 1800, "to_year": 1900, "limit": 2001},
         {"west": 0, "south": 0, "east": 10, "from_year": 1800, "to_year": 1900},

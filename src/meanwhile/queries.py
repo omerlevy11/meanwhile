@@ -143,6 +143,26 @@ LIMIT %(limit)s
 """
 
 
+def _wrap(lon: float) -> float:
+    """Longitude in [-180, 180]; 180 stays 180 so a box can end at the antimeridian."""
+    return lon if -180 <= lon <= 180 else (lon + 180) % 360 - 180
+
+
+def _longitude_boxes(west: float, east: float) -> tuple[float, float, float, float]:
+    """West/east of up to two boxes covering west..east, for map bounds that may wrap.
+
+    A span of 360 degrees or more is the whole world. Otherwise both edges are wrapped
+    into range; if west then lies east of east, the area crosses the antimeridian and is
+    split into west..180 and -180..east. A single box is repeated.
+    """
+    if east - west >= 360:
+        return (-180.0, 180.0, -180.0, 180.0)
+    west, east = _wrap(west), _wrap(east)
+    if west > east:
+        return (west, 180.0, -180.0, east)
+    return (west, east, west, east)
+
+
 def map_events(
     conn: psycopg.Connection,
     *,
@@ -154,10 +174,7 @@ def map_events(
     to_year: int,
     limit: int,
 ) -> list[dict[str, Any]]:
-    # Across the antimeridian, split into west..180 and -180..east; otherwise the
-    # second box repeats the first.
-    crosses = west > east
-    boxes = (west, 180.0, -180.0, east) if crosses else (west, east, west, east)
+    boxes = _longitude_boxes(west, east)
     with conn.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
             _MAP_EVENTS,

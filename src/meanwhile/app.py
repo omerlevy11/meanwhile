@@ -26,6 +26,10 @@ Region = Literal[
     "Africa", "Antarctica", "Asia", "Europe", "North America", "Oceania", "South America"
 ]
 NO_NUL = r"^[^\x00]*$"  # PostgreSQL text can't hold NUL; reject it as a 422, not a 500
+LON_HELP = (
+    "Longitude. Values beyond ±180 wrap, so a map's raw bounds can be sent; "
+    "east less than west means the area crosses the antimeridian."
+)
 YEAR_HELP = "Astronomical year: 0 is 1 BCE, -215 is 216 BCE."
 
 
@@ -157,16 +161,9 @@ class GeoJSONResponse(JSONResponse):
 @app.get("/map/events", response_class=GeoJSONResponse)
 def map_events(
     conn: Conn,
-    west: Annotated[float, Query(ge=-180, le=180)],
+    west: Annotated[float, Query(ge=-1e6, le=1e6, description=LON_HELP)],
     south: Annotated[float, Query(ge=-90, le=90)],
-    east: Annotated[
-        float,
-        Query(
-            ge=-180,
-            le=180,
-            description="May be less than west: the area then crosses the antimeridian.",
-        ),
-    ],
+    east: Annotated[float, Query(ge=-1e6, le=1e6, description=LON_HELP)],
     north: Annotated[float, Query(ge=-90, le=90)],
     from_year: Annotated[int, Query(description=YEAR_HELP)],
     to_year: Annotated[int, Query(description=YEAR_HELP)],
@@ -177,7 +174,7 @@ def map_events(
     The most notable come first; `truncated` says whether more matched than `limit`.
     """
     if south > north:
-        raise HTTPException(status_code=422, detail="south must not be north of north")
+        raise HTTPException(status_code=422, detail="south must not be greater than north")
     if from_year > to_year:
         raise HTTPException(status_code=422, detail="from_year must not be after to_year")
     rows = queries.map_events(
