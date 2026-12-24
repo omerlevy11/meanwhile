@@ -66,8 +66,8 @@
   <p id="search-status" class="status" role="status"></p>
   <ul id="results"></ul>
 
-  <section id="event" hidden aria-live="polite">
-    <h2 id="event-title"></h2>
+  <section id="event" hidden>
+    <h2 id="event-title" tabindex="-1"></h2>
     <div id="event-meta" class="meta"></div>
     <div id="event-source" class="meta"></div>
   </section>
@@ -99,6 +99,9 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 let currentEvent = null;
+// Each new request bumps its counter; a response that is no longer the latest is dropped.
+let searchRequest = 0;
+let showRequest = 0;
 
 function el(tag, text, attrs = {}) {
   const node = document.createElement(tag);
@@ -120,8 +123,21 @@ function astronomicalYear(year) {
   return year <= 0 ? `${1 - year} BCE` : `${year}`;
 }
 
+function safeLink(url) {
+  try {
+    return new URL(url).protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 async function getJSON(url) {
-  const response = await fetch(url);
+  let response;
+  try {
+    response = await fetch(url);
+  } catch {
+    throw new Error("Could not reach the server.");
+  }
   if (!response.ok) {
     const error = new Error(response.status === 404 ? "Event not found." : "Something went wrong.");
     error.status = response.status;
@@ -131,22 +147,26 @@ async function getJSON(url) {
 }
 
 async function search(query) {
+  const request = ++searchRequest;
   $("search-status").textContent = "Searching…";
   $("results").replaceChildren();
   try {
     const params = new URLSearchParams({ q: query, limit: "10" });
     const body = await getJSON(`/events?${params}`);
+    if (request !== searchRequest) return;
     $("search-status").textContent = body.events.length ? "" : "No events match that name.";
+    const items = [];
     for (const event of body.events) {
       const button = el("button", null, { type: "button" });
       button.append(el("strong", eventName(event)), el("div", `${event.date.display} · ${placeText(event)}`, { class: "meta" }));
       button.addEventListener("click", () => show(event.id));
       const item = el("li");
       item.append(button);
-      $("results").append(item);
+      items.push(item);
     }
+    $("results").replaceChildren(...items);
   } catch (error) {
-    $("search-status").textContent = error.message;
+    if (request === searchRequest) $("search-status").textContent = error.message;
   }
 }
 
@@ -155,9 +175,8 @@ function renderEvent(event) {
   $("event-meta").textContent = `${event.date.display} · ${placeText(event)}`;
   const source = $("event-source");
   source.replaceChildren("Source: ", el("a", "Wikidata", { href: event.source.wikidata_url }));
-  if (event.source.wikipedia_url) {
-    source.append(" · ", el("a", "Wikipedia", { href: event.source.wikipedia_url }));
-  }
+  const wikipedia = event.source.wikipedia_url && safeLink(event.source.wikipedia_url);
+  if (wikipedia) source.append(" · ", el("a", "Wikipedia", { href: wikipedia }));
   $("event").hidden = false;
 }
 
@@ -184,21 +203,36 @@ function renderMeanwhile(body) {
   $("meanwhile").hidden = false;
 }
 
-async function show(id) {
+async function show(id, { push = true } = {}) {
+  const request = ++showRequest;
   $("meanwhile-status").textContent = "Loading…";
   try {
     const params = new URLSearchParams({ years: $("years").value });
     const body = await getJSON(`/events/${encodeURIComponent(id)}/meanwhile?${params}`);
+    if (request !== showRequest) return;
+    const changed = currentEvent !== id;
     currentEvent = id;
     renderEvent(body.event);
     renderMeanwhile(body);
-    history.replaceState(null, "", `/?event=${encodeURIComponent(id)}`);
+    const url = `/?event=${encodeURIComponent(id)}`;
+    if (push && changed) history.pushState({ event: id }, "", url);
+    else history.replaceState({ event: id }, "", url);
     $("event").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("event-title").focus({ preventScroll: true });
   } catch (error) {
+    if (request !== showRequest) return;
+    currentEvent = null;
+    $("event").hidden = true;
     $("meanwhile").hidden = false;
+    $("period").textContent = "";
     $("regions").replaceChildren();
     $("meanwhile-status").textContent = error.message;
   }
+}
+
+function eventFromUrl() {
+  const id = new URLSearchParams(location.search).get("event");
+  return id && /^Q[1-9][0-9]*$/.test(id) ? id : null;
 }
 
 $("search-form").addEventListener("submit", (e) => {
@@ -210,8 +244,12 @@ $("years").addEventListener("change", () => { if (currentEvent) show(currentEven
 for (const button of document.querySelectorAll("[data-event]")) {
   button.addEventListener("click", () => show(button.dataset.event));
 }
-const start = new URLSearchParams(location.search).get("event");
-if (start && /^Q[1-9][0-9]*$/.test(start)) show(start);
+window.addEventListener("popstate", () => {
+  const id = eventFromUrl();
+  if (id) show(id, { push: false });
+});
+const start = eventFromUrl();
+if (start) show(start, { push: false });
 </script>
 </body>
 </html>
