@@ -170,6 +170,7 @@ let requestedEvent = null; // last asked for; the years selector reloads this on
 // Each new request bumps its counter; a response that is no longer the latest is dropped.
 let searchRequest = 0;
 let showRequest = 0;
+let searchPending = false;
 
 const map = L.map("map", { worldCopyJump: true, zoomSnap: 0.5 }).setView([25, 10], 2);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -203,18 +204,21 @@ function safeLink(url) {
   }
 }
 
-// How another event's possible years relate to the original's. Gaps are exact only
-// when both dates are single years; otherwise only the smallest possible gap is known.
+// How another event's possible years relate to the original's. Year numbers say
+// little about elapsed time (December 1814 to January 1815 is one year number apart),
+// so gaps are approximate, and with imprecise dates only a lower bound is known.
 function relation(origin, other) {
   const a = origin.date, b = other.date;
   const exact = a.earliest_year === a.latest_year && b.earliest_year === b.latest_year;
-  const gap = (n, side) => `${exact ? "" : "At least "}${plural(n)} ${side}`;
+  const gap = (n, side) => {
+    if (exact) return n === 1 ? `The year ${side}` : `About ${plural(n)} ${side}`;
+    return n - 1 >= 1 ? `At least ${plural(n - 1)} ${side}` : side[0].toUpperCase() + side.slice(1);
+  };
   if (b.latest_year < a.earliest_year) return gap(a.earliest_year - b.latest_year, "before");
   if (b.earliest_year > a.latest_year) return gap(b.earliest_year - a.latest_year, "after");
   return exact ? "Same year" : "Overlapping years";
 }
 
-// A gentle arc between two points, so lines read as connections, not borders.
 // The destination is shifted by 360 degrees when that is the shorter way round.
 function nearSide(from, to) {
   const delta = to[1] - from[1];
@@ -295,12 +299,14 @@ async function getJSON(url) {
 
 async function search(query) {
   const request = ++searchRequest;
+  searchPending = true;
   $("search-status").textContent = "Searching…";
   $("results").replaceChildren();
   try {
     const params = new URLSearchParams({ q: query, limit: "8" });
     const body = await getJSON(`/events?${params}`);
     if (request !== searchRequest) return;
+    searchPending = false;
     $("search-status").textContent = body.events.length ? "" : "No events have that in their name.";
     const items = body.events.map((event) => {
       const button = el("button", eventName(event), { type: "button" });
@@ -312,7 +318,9 @@ async function search(query) {
     });
     $("results").replaceChildren(...items);
   } catch (error) {
-    if (request === searchRequest) $("search-status").textContent = error.message;
+    if (request !== searchRequest) return;
+    searchPending = false;
+    $("search-status").textContent = error.message;
   }
 }
 
@@ -396,8 +404,10 @@ $("search-form").addEventListener("submit", (e) => {
   if (query) search(query);
 });
 function closeResults() {
-  searchRequest++; // a search still in flight must not reopen the list
   $("results").replaceChildren();
+  if (!searchPending) return;
+  searchRequest++; // a search still in flight must not reopen the list
+  searchPending = false;
   $("search-status").textContent = "";
 }
 document.addEventListener("click", (e) => { if (!e.target.closest(".finder")) closeResults(); });
