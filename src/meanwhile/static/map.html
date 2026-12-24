@@ -54,7 +54,7 @@
   <div id="map" role="region" aria-label="Map of events in the chosen years"></div>
   <section class="when" aria-label="Choose the years">
     <div class="when-top">
-      <output id="year-label" for="year" aria-live="polite"></output>
+      <output id="year-label" for="year"></output>
       <label class="span">give or take
         <select id="span">
           <option value="0">0 years</option>
@@ -70,7 +70,7 @@
       <input id="year" type="range" min="-800" max="2025" step="1" value="1815" aria-label="Year">
       <button type="button" id="later" aria-label="Later">›</button>
     </div>
-    <div class="scale" aria-hidden="true"><span>801 BCE</span><span>600</span><span>2025</span></div>
+    <div class="scale" aria-hidden="true"><span>801 BCE</span><span>2025</span></div>
     <p id="status" role="status"></p>
   </section>
 </div>
@@ -78,7 +78,7 @@
 <footer>
   <p>Event data from <a href="https://www.wikidata.org/">Wikidata</a>, available under CC0. Map data
   © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Each dot is an event
-  with a known location whose possible years fall in the chosen range; events with no known location are
+  with a known location whose dates could fall in the chosen range; events with no known location are
   not shown. Your browser loads the map tiles from OpenStreetMap and the fonts from Google Fonts.</p>
 </footer>
 
@@ -91,6 +91,10 @@ const brass = getComputedStyle(document.documentElement).getPropertyValue("--bra
 const yearText = (year) => (year <= 0 ? `${1 - year} BCE` : `${year}`);
 let request = 0;
 let timer = null;
+// While a popup is open, map moves (including the popup's own auto-pan) don't reload,
+// since redrawing would close it; the reload happens once the popup closes.
+let popupOpen = false;
+let moved = false;
 
 function el(tag, text, attrs = {}) {
   const node = document.createElement(tag);
@@ -129,7 +133,7 @@ function popup(feature) {
   const link = el("a", "What else was happening", { href: `/?event=${encodeURIComponent(id)}` });
   const line = el("div");
   line.append(link);
-  box.append(el("strong", label ?? `Unnamed event (${id})`), el("div", date), line);
+  box.append(el("strong", label ?? `Unnamed event (${id})`), el("div", date ?? "Date unknown"), line);
   return box;
 }
 
@@ -159,10 +163,21 @@ async function load() {
   body.features.slice().reverse().forEach((feature, reversedIndex) => {
     const rank = body.features.length - 1 - reversedIndex;
     const [lon, lat] = feature.geometry.coordinates;
-    L.circleMarker([lat, lon], {
+    const marker = L.circleMarker([lat, lon], {
       radius: rank < 25 ? 7 : 4.5, color: "#0e1626", weight: 1, fillColor: brass,
       fillOpacity: rank < 25 ? 1 : 0.75,
     }).bindPopup(popup(feature)).addTo(layer);
+    if (rank < 25) {
+      // The most notable dots can be reached and opened from the keyboard.
+      const dot = marker.getElement();
+      const { label, date, id } = feature.properties;
+      dot.setAttribute("tabindex", "0");
+      dot.setAttribute("role", "button");
+      dot.setAttribute("aria-label", `${label ?? `Unnamed event (${id})`}, ${date ?? "date unknown"}`);
+      dot.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); marker.openPopup(); }
+      });
+    }
   });
   const count = body.features.length;
   const period = span ? `${yearText(from)} to ${yearText(to)}` : yearText(year);
@@ -190,7 +205,12 @@ $("year").addEventListener("input", loadSoon);
 $("span").addEventListener("change", loadSoon);
 $("earlier").addEventListener("click", () => step(-1));
 $("later").addEventListener("click", () => step(1));
-map.on("moveend", loadSoon);
+map.on("moveend", () => { if (popupOpen) moved = true; else loadSoon(); });
+map.on("popupopen", () => { popupOpen = true; moved = false; });
+map.on("popupclose", () => {
+  popupOpen = false;
+  if (moved) loadSoon();
+});
 showLabel();
 load();
 </script>
