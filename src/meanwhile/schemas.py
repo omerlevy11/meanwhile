@@ -1,0 +1,105 @@
+"""API response models and the mapping from database rows to them."""
+
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from meanwhile.dates import Calendar, HistoricalDate, Precision, format_date
+
+
+class DatePart(BaseModel):
+    year: int
+    month: int | None
+    day: int | None
+    precision: str
+
+
+class EventDate(BaseModel):
+    display: str = Field(
+        description="Readable date in the source's calendar (see `calendar`), "
+        "never more precise than the source."
+    )
+    start: DatePart
+    end: DatePart | None
+    calendar: str
+    earliest_year: int
+    latest_year: int
+
+
+class Location(BaseModel):
+    lat: float
+    lon: float
+
+
+class Source(BaseModel):
+    wikidata_url: str
+    wikipedia_url: str | None
+
+
+class Event(BaseModel):
+    id: str
+    label: str | None
+    description: str | None
+    event_type: str
+    date: EventDate
+    location: Location | None
+    countries: list[str]
+    regions: list[str]
+    source: Source
+
+
+def _historical(row: dict[str, Any], prefix: str) -> HistoricalDate | None:
+    if row[f"{prefix}_year"] is None:
+        return None
+    return HistoricalDate(
+        year=row[f"{prefix}_year"],
+        month=row[f"{prefix}_month"],
+        day=row[f"{prefix}_day"],
+        precision=Precision[row[f"{prefix}_precision"].upper()],
+        calendar=Calendar(row["calendar"]),
+    )
+
+
+def _part(date: HistoricalDate) -> DatePart:
+    return DatePart(
+        year=date.year, month=date.month, day=date.day, precision=date.precision.name.lower()
+    )
+
+
+def _display(start: HistoricalDate, end: HistoricalDate | None) -> str:
+    if end is None:
+        return format_date(start)
+    end_text = format_date(end)
+    if start.year <= 0 < end.year:
+        end_text += " CE"  # "30 BCE – 14" would read as 14 BCE
+    return f"{format_date(start)} – {end_text}"
+
+
+def event_from_row(row: dict[str, Any]) -> Event:
+    start = _historical(row, "start")
+    if start is None:
+        raise ValueError(f"event {row['wikidata_id']} has no start date")
+    end = _historical(row, "end")
+    display = _display(start, end)
+    location = None if row["lat"] is None else Location(lat=row["lat"], lon=row["lon"])
+    return Event(
+        id=row["wikidata_id"],
+        label=row["label"],
+        description=row["description"],
+        event_type=row["event_type"],
+        date=EventDate(
+            display=display,
+            start=_part(start),
+            end=_part(end) if end else None,
+            calendar=row["calendar"],
+            earliest_year=row["earliest_year"],
+            latest_year=row["latest_year"],
+        ),
+        location=location,
+        countries=row["countries"],
+        regions=row["regions"],
+        source=Source(
+            wikidata_url=f"https://www.wikidata.org/wiki/{row['wikidata_id']}",
+            wikipedia_url=row["wikipedia_url"],
+        ),
+    )
