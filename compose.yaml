@@ -10,7 +10,7 @@ services:
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U meanwhile -d meanwhile"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U meanwhile -d meanwhile"]
       interval: 2s
       timeout: 5s
       retries: 30
