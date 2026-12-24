@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Map of events by year · Meanwhile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Public+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/site.css">
+<style>
+  body { display: grid; grid-template-rows: auto 1fr auto; min-height: 100vh; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px 32px;
+           padding: 20px clamp(16px, 4vw, 48px) 16px; }
+  h1 { font-size: clamp(2rem, 4.5vw, 2.6rem); }
+  .site-nav { margin-top: 8px; }
+  .map-wrap { position: relative; min-height: 420px; border-block: 1px solid var(--line); }
+  #map { position: absolute; inset: 0; background: #0a1120; }
+
+  .when { position: absolute; z-index: 1000; left: clamp(12px, 3vw, 32px); bottom: 32px;
+          width: min(440px, calc(100% - 24px)); padding: 16px 18px 14px; border-radius: 14px;
+          background: rgba(22, 33, 58, .92); border: 1px solid var(--line);
+          box-shadow: 0 18px 40px rgba(0, 0, 0, .45); backdrop-filter: blur(6px); }
+  .when-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  #year-label { font: 600 2.6rem/1 var(--serif); color: var(--brass); font-variation-settings: "opsz" 144;
+                font-variant-numeric: tabular-nums; }
+  .span select { padding: 4px 8px; border-radius: 8px; background: var(--night); border: 1px solid var(--line); }
+  .span { color: var(--muted); font-size: .92rem; }
+  .slider { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 14px 0 6px; }
+  .slider button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line);
+                   background: var(--night); cursor: pointer; font-size: 1.1rem; line-height: 1; }
+  .slider button:hover { border-color: var(--brass); }
+  input[type=range] { width: 100%; accent-color: var(--brass); }
+  .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: .8rem;
+           padding: 0 44px; }
+  #status { margin: 8px 0 0; color: var(--muted); font-size: .9rem; min-height: 1.3em; }
+  .leaflet-popup-content a { color: var(--brass); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1><a href="/">Meanwhile</a></h1>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="/">What else was happening</a>
+      <a href="/map" aria-current="page">Map of events by year</a>
+    </nav>
+  </div>
+</header>
+
+<div class="map-wrap">
+  <div id="map" role="region" aria-label="Map of events in the chosen years"></div>
+  <section class="when" aria-label="Choose the years">
+    <div class="when-top">
+      <output id="year-label" for="year" aria-live="polite"></output>
+      <label class="span">give or take
+        <select id="span">
+          <option value="0">0 years</option>
+          <option value="5">5 years</option>
+          <option value="10" selected>10 years</option>
+          <option value="25">25 years</option>
+          <option value="100">100 years</option>
+        </select>
+      </label>
+    </div>
+    <div class="slider">
+      <button type="button" id="earlier" aria-label="Earlier">‹</button>
+      <input id="year" type="range" min="-800" max="2025" step="1" value="1815" aria-label="Year">
+      <button type="button" id="later" aria-label="Later">›</button>
+    </div>
+    <div class="scale" aria-hidden="true"><span>801 BCE</span><span>600</span><span>2025</span></div>
+    <p id="status" role="status"></p>
+  </section>
+</div>
+
+<footer>
+  <p>Event data from <a href="https://www.wikidata.org/">Wikidata</a>, available under CC0. Map data
+  © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Each dot is an event
+  with a known location whose possible years fall in the chosen range; events with no known location are
+  not shown. Your browser loads the map tiles from OpenStreetMap and the fonts from Google Fonts.</p>
+</footer>
+
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const LIMIT = 500;
+const brass = getComputedStyle(document.documentElement).getPropertyValue("--brass").trim();
+const yearText = (year) => (year <= 0 ? `${1 - year} BCE` : `${year}`);
+let request = 0;
+let timer = null;
+
+function el(tag, text, attrs = {}) {
+  const node = document.createElement(tag);
+  if (text !== undefined && text !== null) node.textContent = text;
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  return node;
+}
+
+// Start from the address (?year=1815&span=10), so a view can be shared.
+const params = new URLSearchParams(location.search);
+const startYear = Number.parseInt(params.get("year"), 10);
+if (Number.isInteger(startYear) && startYear >= -800 && startYear <= 2025) $("year").value = startYear;
+if ([...$("span").options].some((o) => o.value === params.get("span"))) $("span").value = params.get("span");
+
+const map = L.map("map", { zoomSnap: 0.5, minZoom: 2 }).setView([30, 15], 2.5);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 12,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+}).addTo(map);
+const layer = L.layerGroup().addTo(map);
+
+function range() {
+  const year = Number($("year").value), span = Number($("span").value);
+  return { year, span, from: year - span, to: year + span };
+}
+
+function showLabel() {
+  const { year, span, from, to } = range();
+  $("year-label").textContent = yearText(year);
+  $("year").setAttribute("aria-valuetext", span ? `${yearText(from)} to ${yearText(to)}` : yearText(year));
+}
+
+function popup(feature) {
+  const { id, label, date } = feature.properties;
+  const box = el("div");
+  const link = el("a", "What else was happening", { href: `/?event=${encodeURIComponent(id)}` });
+  const line = el("div");
+  line.append(link);
+  box.append(el("strong", label ?? `Unnamed event (${id})`), el("div", date), line);
+  return box;
+}
+
+async function load() {
+  const mine = ++request;
+  const { year, span, from, to } = range();
+  const bounds = map.getBounds();
+  const query = new URLSearchParams({
+    west: bounds.getWest(), south: Math.max(bounds.getSouth(), -90),
+    east: bounds.getEast(), north: Math.min(bounds.getNorth(), 90),
+    from_year: from, to_year: to, limit: LIMIT,
+  });
+  history.replaceState(null, "", `/map?year=${year}&span=${span}`);
+  $("status").textContent = "Loading…";
+  let body;
+  try {
+    const response = await fetch(`/map/events?${query}`);
+    if (!response.ok) throw new Error();
+    body = await response.json();
+  } catch {
+    if (mine === request) $("status").textContent = "Could not load events. Try again.";
+    return;
+  }
+  if (mine !== request) return;
+  layer.clearLayers();
+  // Features come most notable first; draw the rest underneath and the top ones larger.
+  body.features.slice().reverse().forEach((feature, reversedIndex) => {
+    const rank = body.features.length - 1 - reversedIndex;
+    const [lon, lat] = feature.geometry.coordinates;
+    L.circleMarker([lat, lon], {
+      radius: rank < 25 ? 7 : 4.5, color: "#0e1626", weight: 1, fillColor: brass,
+      fillOpacity: rank < 25 ? 1 : 0.75,
+    }).bindPopup(popup(feature)).addTo(layer);
+  });
+  const count = body.features.length;
+  const period = span ? `${yearText(from)} to ${yearText(to)}` : yearText(year);
+  $("status").textContent = count === 0
+    ? `No events with a known location in this area, ${period}.`
+    : body.truncated
+      ? `The ${count} most notable events here, ${period}. Zoom in to see more.`
+      : `${count} event${count === 1 ? "" : "s"} here, ${period}.`;
+}
+
+function loadSoon() {
+  showLabel();
+  clearTimeout(timer);
+  timer = setTimeout(load, 200);
+}
+
+function step(direction) {
+  const size = Math.max(Number($("span").value) * 2 + 1, 1);
+  const slider = $("year");
+  slider.value = Math.min(Math.max(Number(slider.value) + direction * size, Number(slider.min)), Number(slider.max));
+  loadSoon();
+}
+
+$("year").addEventListener("input", loadSoon);
+$("span").addEventListener("change", loadSoon);
+$("earlier").addEventListener("click", () => step(-1));
+$("later").addEventListener("click", () => step(1));
+map.on("moveend", loadSoon);
+showLabel();
+load();
+</script>
+</body>
+</html>

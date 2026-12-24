@@ -28,8 +28,13 @@ elsewhere at the time, on a map and grouped by region. Link straight to one with
 `/?event=Q48314` (Battle of Waterloo). With no event in the address the page opens on
 Waterloo.
 
-It is one HTML file with plain JavaScript (`src/meanwhile/static/index.html`) that calls
-the API below. The map uses [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause,
+`/map` shows every event with a known location in the chosen years, with a year slider
+(801 BCE to 2025) and a "give or take" range. Click a dot for the event and its Meanwhile
+link; share a view as `/map?year=1815&span=10`. The 500 most notable events in view are
+drawn, and the page says when there are more.
+
+Both pages are plain HTML and JavaScript (`src/meanwhile/static/`) that call the API
+below, with shared styles in `site.css`. The map uses [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause,
 bundled in `static/vendor/leaflet` with its license) and OpenStreetMap's standard tiles,
 darkened in CSS. Visitors' browsers load the tiles from tile.openstreetmap.org and the
 fonts (Fraunces, Public Sans) from Google Fonts.

@@ -58,6 +58,7 @@ Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 
 STATIC = FilePath(__file__).parent / "static"
 PAGE = STATIC / "index.html"
+MAP_PAGE = STATIC / "map.html"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -65,6 +66,12 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 def home() -> FileResponse:
     """The Meanwhile page: a plain HTML page that calls the API below."""
     return FileResponse(PAGE, media_type="text/html")
+
+
+@app.get("/map", include_in_schema=False)
+def map_page() -> FileResponse:
+    """A map of events with a known location, filtered by year with a slider."""
+    return FileResponse(MAP_PAGE, media_type="text/html")
 
 
 @app.get("/health")
