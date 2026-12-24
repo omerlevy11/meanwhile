@@ -3,6 +3,8 @@
 Explore historical events by place and period, and answer one question: what else was
 happening in the world at that time?
 
+**Try it: [meanwhile-lovat.vercel.app](https://meanwhile-lovat.vercel.app/)**
+
 ![The Meanwhile page for the Battle of Waterloo: a dark map with arcs from Belgium to events on other continents, and lists of those events by region](docs/meanwhile-page.png)
 
 For example, in 1815, the year of Waterloo,
@@ -24,15 +26,15 @@ places are shown as unknown.
 Real results from the full import (`GET /events/{id}/meanwhile`, 10 years either side,
 3 per region):
 
-**Battle of Zama, 15 October 202 BCE** (Africa), [`/?event=Q200056`](http://localhost:8000/?event=Q200056)
+**Battle of Zama, 15 October 202 BCE** (Africa), [`/?event=Q200056`](https://meanwhile-lovat.vercel.app/?event=Q200056)
 - Asia: Battle of Wei River (204 BCE)
 - Europe: Battle of Cynoscephalae (197 BCE), Battle of the Metaurus (207 BCE), Battle of Ilipa (206 BCE)
 
-**Siege of Baghdad, 5 to 17 February 1258** (Asia), [`/?event=Q369560`](http://localhost:8000/?event=Q369560)
+**Siege of Baghdad, 5 to 17 February 1258** (Asia), [`/?event=Q369560`](https://meanwhile-lovat.vercel.app/?event=Q369560)
 - Africa: Battle of Fariskur (6 April 1250), Battle of Salé (17 September 1260)
 - Europe: Battle of Benevento (5 March 1266), Treaty of Paris (11 December 1259), Battle of Durbe (13 July 1260)
 
-**1883 eruption of Krakatoa** (Asia), [`/?event=Q8094772`](http://localhost:8000/?event=Q8094772)
+**1883 eruption of Krakatoa** (Asia), [`/?event=Q8094772`](https://meanwhile-lovat.vercel.app/?event=Q8094772)
 - Africa: Battle of Rorke's Drift (22 to 23 January 1879), Battle of Isandlwana (22 January 1879), Battle of Tel el-Kebir (13 September 1882)
 - Europe: Berne Convention for the Protection of Literary and Artistic Works (9 September 1886), Paris Convention for the Protection of Industrial Property (20 March 1883), Heligoland–Zanzibar Treaty (1 July 1890)
 - North America: Wounded Knee Massacre (29 December 1890), Battle of the Little Bighorn (25 June 1876), 1889–1890 pandemic (1889)
