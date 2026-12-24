@@ -30,7 +30,7 @@ RECORDS = [
     event("Q12", -215, ["Asia"], 70),
     event("Q13", -215, ["Asia"], 10),
     event("Q14", -210, ["Africa"], 20),  # 5 years later
-    event("Q15", -215, ["Africa", "Europe"], 30),
+    event("Q15", -215, ["Africa", "Europe"], 30),  # partly in Europe: not "elsewhere"
     event("Q16", -215, ["Asia", "Africa"], 5),  # listed under both regions
     event("Q17", -215, [], 99, coordinates=None),  # place unknown
     event("Q18", -300, ["Asia"], 99),  # far outside the period
@@ -63,7 +63,7 @@ def test_same_year_events_elsewhere_grouped_by_region_most_notable_first(
     client: TestClient,
 ) -> None:
     assert groups(client, "Q179591", years=0) == {
-        "Africa": ["Q15", "Q16"],
+        "Africa": ["Q16"],
         "Asia": ["Q12", "Q11", "Q13"],
     }
 
@@ -80,12 +80,12 @@ def test_default_period_is_ten_years_either_side(client: TestClient) -> None:
     body = client.get("/events/Q179591/meanwhile").json()
 
     assert body["period"] == {"from_year": -225, "to_year": -205}
-    assert groups(client, "Q179591")["Africa"] == ["Q15", "Q14", "Q16"]
+    assert groups(client, "Q179591")["Africa"] == ["Q14", "Q16"]
 
 
 def test_per_region_limits_each_group(client: TestClient) -> None:
     assert groups(client, "Q179591", years=0, per_region=1) == {
-        "Africa": ["Q15"],
+        "Africa": ["Q16"],
         "Asia": ["Q12"],
     }
 

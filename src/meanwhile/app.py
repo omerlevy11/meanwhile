@@ -104,7 +104,7 @@ def get_event(
 
 
 @app.get("/events/{wikidata_id}/meanwhile", response_model=Meanwhile)
-def meanwhile(
+def get_meanwhile(
     conn: Conn,
     wikidata_id: Annotated[str, Path(pattern=WIKIDATA_ID, examples=["Q179591"])],
     years: Annotated[

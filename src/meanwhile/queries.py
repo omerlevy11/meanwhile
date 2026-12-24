@@ -77,8 +77,10 @@ def search_events(
         return cursor.fetchall()
 
 
-# For each region other than the event's own, the most notable events whose
-# possible years overlap the period. An event listed under several regions can
+# For each region, the most notable events whose
+# possible years overlap the period and that share no region with the event
+# itself (so a battle in Russia, tagged Europe and Asia, is not "elsewhere" from
+# Waterloo). An event listed under several other regions can
 # appear in each of them; events with no known region are left out, since we
 # can't say where they happened.
 _MEANWHILE = f"""
@@ -93,7 +95,7 @@ WITH ranked AS (
     WHERE e.earliest_year <= %(to_year)s
       AND e.latest_year >= %(from_year)s
       AND e.wikidata_id <> %(wikidata_id)s
-      AND NOT r.region = ANY (%(exclude_regions)s::text[])
+      AND NOT e.regions && %(exclude_regions)s::text[]
 )
 SELECT * FROM ranked
 WHERE rank <= %(per_region)s

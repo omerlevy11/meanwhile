@@ -41,11 +41,13 @@ response also carries a readable `display` date.
 
 - `GET /events/{id}/meanwhile?years=10&per_region=3`: what else was happening at the
   time, elsewhere in the world. It compares the event's possible years, widened by
-  `years` (0 to 100) on each side, and for every region other than the event's own lists
-  the `per_region` (1 to 10) most notable events that overlap that period. Limits:
+  `years` (0 to 100) on each side, and for every other region lists the `per_region`
+  (1 to 10) most notable events that overlap that period and share no region with the
+  event. Limits:
   - Regions come from Wikidata's country to continent links, so they are coarse:
-    Russia counts as both Europe and Asia, and an event listed under several
-    regions can appear in each.
+    Russia and Turkey count as both Europe and Asia. Sharing no region keeps Borodino
+    out of Waterloo's "Asia", but also drops Manzikert (Anatolia) from Hastings'.
+  - An event listed under several other regions can appear in each.
   - 1,864 events have no region (1,280 of them do have coordinates) and are left out,
     because we can't say where they happened.
   - An event that already spans many regions (Gaugamela: Africa, Asia, Europe) has
@@ -74,10 +76,10 @@ index: the rarest region takes 1.6 ms without one, so it isn't worth the upkeep 
 
 Meanwhile needs no new index. It reads the events overlapping the period through the
 period index, then ranks them per region with a window function. Without the period
-index the three test cases below took 3.6, 5.0 and 2.0 ms; with it they take 2.2, 2.7 and
+index the three test cases below took 3.3, 3.2 and 1.5 ms; with it they take 1.3, 2.4 and
 0.2 ms. The cases are Waterloo ±10 years (496 candidates), San Francisco 1906 ±10 years
-(540) and 340 to 320 BCE (26). The region condition excludes the event's own regions,
-so a GIN index on `regions` can't serve it.
+(540) and 341 to 321 BCE (26). The region condition is a negated overlap
+(`NOT regions && ...`), which a GIN index on `regions` can't serve.
 
 ## Data
 
