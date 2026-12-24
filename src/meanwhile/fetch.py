@@ -145,7 +145,7 @@ def merge_bindings(rows: Iterable[Binding], event_type: str) -> list[Record]:
         records.append(
             {
                 "qid": qid,
-                "label": _value(first, "eLabel") or qid,
+                "label": label if (label := _value(first, "eLabel")) != qid else None,
                 "description": _value(first, "eDescription"),
                 "event_type": event_type,
                 "sitelinks": int(_value(first, "sitelinks") or 0),

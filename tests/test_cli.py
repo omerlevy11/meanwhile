@@ -7,22 +7,24 @@ from meanwhile.__main__ import main
 from tests.conftest import TEST_DATABASE_URL
 
 
-def test_migrate_command_applies_and_commits(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
+def reset() -> None:
     with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
         conn.execute("DROP TABLE IF EXISTS events, schema_migrations")
         conn.execute("DROP TYPE IF EXISTS date_precision, calendar_model")
+
+
+def test_migrate_command_applies_and_commits(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
+    reset()
 
     try:
         assert main(["migrate"]) == 0
 
         with psycopg.connect(TEST_DATABASE_URL) as conn:
             row = conn.execute("SELECT name FROM schema_migrations").fetchall()
-        assert row == [("001_create_events.sql",)]
+        assert row == [("001_create_events.sql",), ("002_event_places_and_notability.sql",)]
     finally:
-        with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
-            conn.execute("DROP TABLE IF EXISTS events, schema_migrations")
-            conn.execute("DROP TYPE IF EXISTS date_precision, calendar_model")
+        reset()
 
 
 def test_unknown_command_fails() -> None:
@@ -45,3 +47,26 @@ def test_fetch_command_writes_snapshot(monkeypatch: pytest.MonkeyPatch, tmp_path
     assert target.read_text(encoding="utf-8") == (
         '{"label": "Battle of Cannae", "qid": "Q179591"}\n'
     )
+
+
+def test_import_command_migrates_and_loads_snapshot(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
+    snapshot = tmp_path / "events.jsonl"
+    snapshot.write_text(
+        '{"qid": "Q179591", "label": "Battle of Cannae", "event_type": "battle", '
+        '"start": {"time": "-0215-07-29T00:00:00Z", "precision": 11, "calendar": null}}\n',
+        encoding="utf-8",
+    )
+    reset()
+
+    try:
+        assert main(["import", str(snapshot)]) == 0
+        assert main(["import", str(snapshot)]) == 0
+
+        with psycopg.connect(TEST_DATABASE_URL) as conn:
+            rows = conn.execute("SELECT wikidata_id, start_year FROM events").fetchall()
+        assert rows == [("Q179591", -215)]
+    finally:
+        reset()

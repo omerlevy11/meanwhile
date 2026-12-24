@@ -190,3 +190,11 @@ def test_unparseable_coordinates_become_none(text: str) -> None:
     [record] = merge_bindings(rows, "battle")
 
     assert record["coordinates"] is None
+
+
+def test_label_equal_to_qid_means_no_label() -> None:
+    rows = [{**CANNAE_ROWS[0], "eLabel": lit("Q179591")}]
+
+    [record] = merge_bindings(rows, "battle")
+
+    assert record["label"] is None

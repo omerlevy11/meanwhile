@@ -11,6 +11,7 @@ Requires Docker, or Python 3.12 with [uv](https://docs.astral.sh/uv/).
 ```sh
 docker compose up --build        # API on http://localhost:8000, PostGIS on 5432
 curl localhost:8000/health
+docker compose exec app uv run --no-sync python -m meanwhile import data/events.jsonl
 
 uv sync                          # local tooling
 docker compose up -d --wait db
@@ -33,6 +34,11 @@ The fetch takes the most-linked items of eleven event types (battles, treaties, 
 sieges, outbreaks and more), capped per type so battles don't crowd out the rest, and pages
 through the Wikidata Query Service politely.
 
+`python -m meanwhile import data/events.jsonl` applies migrations and loads the snapshot in one
+transaction, upserting on the Wikidata ID, so running it again updates rows instead of
+duplicating them. Records whose date is coarser than a millennium are skipped and counted. The
+import only adds and updates: an event that drops out of a newer snapshot stays in the table.
+
 ## Schema notes
 
 Historical dates are the hard part, so the `events` table
@@ -47,10 +53,14 @@ forcing them into a `date` column:
 - **Ranges.** An optional end date has its own precision. `earliest_year` and `latest_year`
   hold every year the event may touch, widened by precision ("1850, century" becomes 1800
   to 1899) and by the end date, so period searches compare two integers.
-- **Calendar.** Wikidata records whether a date is Julian or Gregorian; it is kept as given,
-  not converted.
-- **Unknown stays unknown.** Location, country and region are nullable. Events without a place
-  are kept and shown as "location unknown".
+- **Calendar.** Wikidata records whether a date is Julian or Gregorian; the start date's
+  calendar is kept as given, not converted.
+- **Unknown stays unknown.** Location is nullable, and so is `label`: about 370 events have no
+  English label on Wikidata, and the QID is not passed off as a name. `countries` and `regions`
+  are arrays that can be empty: Wikidata often lists both a modern and a historical country
+  (Italy and Ancient Rome), so all are kept rather than guessing one. Regions are the seven continents; composite labels
+  such as "Eurasia" are dropped because they don't say which one. Events without a place are kept.
+- **Notability.** `sitelinks` (how many Wikimedia pages cover the event) is kept to rank results.
 - **Idempotent import.** `wikidata_id` is unique, so the import can upsert on it.
 
 Indexes are added together with the queries that need them, each checked with `EXPLAIN ANALYZE`.
