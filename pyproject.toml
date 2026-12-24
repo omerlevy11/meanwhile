@@ -25,6 +25,9 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/meanwhile"]
 
+[tool.vercel]
+entrypoint = "src.meanwhile.app:app"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
