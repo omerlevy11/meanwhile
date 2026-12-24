@@ -4,6 +4,7 @@ from meanwhile.dates import (
     Calendar,
     HistoricalDate,
     Precision,
+    format_date,
     format_year,
     parse_wikidata_time,
 )
@@ -55,15 +56,30 @@ def test_missing_calendar_is_unknown() -> None:
     assert date.calendar is Calendar.UNKNOWN
 
 
+# Wikidata reads century and millennium precision as ordinal periods: "Any date in range
+# 1801-1900 with precision 7 is interpreted as 19th century" (Help:Dates). Decades are
+# 2010-2019 style. BCE periods mirror that on historical years (1st century BCE = 100-1 BCE).
 @pytest.mark.parametrize(
     ("value", "precision", "expected"),
     [
         ("1883-08-27T00:00:00Z", 11, (1883, 1883)),
         ("1883-01-01T00:00:00Z", 9, (1883, 1883)),
         ("1883-01-01T00:00:00Z", 8, (1880, 1889)),
-        ("1850-01-01T00:00:00Z", 7, (1800, 1899)),
-        ("1500-01-01T00:00:00Z", 6, (1000, 1999)),
-        ("-0215-01-01T00:00:00Z", 8, (-220, -211)),
+        ("1850-01-01T00:00:00Z", 7, (1801, 1900)),
+        ("1801-01-01T00:00:00Z", 7, (1801, 1900)),
+        ("1900-01-01T00:00:00Z", 7, (1801, 1900)),
+        ("1901-01-01T00:00:00Z", 7, (1901, 2000)),
+        ("1500-01-01T00:00:00Z", 6, (1001, 2000)),
+        ("2000-01-01T00:00:00Z", 6, (1001, 2000)),
+        ("0005-01-01T00:00:00Z", 8, (1, 9)),
+        # -0215 is 216 BCE: the 210s BCE are 219-210 BCE, i.e. astronomical -218..-209.
+        ("-0215-01-01T00:00:00Z", 8, (-218, -209)),
+        # 51 BCE and 1 BCE are in the 1st century BCE: 100-1 BCE, astronomical -99..0.
+        ("-0050-01-01T00:00:00Z", 7, (-99, 0)),
+        ("0000-01-01T00:00:00Z", 7, (-99, 0)),
+        # 101 BCE is in the 2nd century BCE: 200-101 BCE.
+        ("-0100-01-01T00:00:00Z", 7, (-199, -100)),
+        ("-0500-01-01T00:00:00Z", 6, (-999, 0)),
     ],
 )
 def test_year_range_covers_the_precision(
@@ -90,3 +106,28 @@ def test_malformed_value_is_rejected(value: str) -> None:
 )
 def test_format_year_uses_bce_ce(year: int, expected: str) -> None:
     assert format_year(year) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "precision", "expected"),
+    [
+        ("-0215-07-29T00:00:00Z", 11, "29 July 216 BCE"),
+        ("1916-07-01T00:00:00Z", 11, "1 July 1916"),
+        ("-1273-05-01T00:00:00Z", 10, "May 1274 BCE"),
+        ("-0545-01-01T00:00:00Z", 9, "546 BCE"),
+        ("1883-01-01T00:00:00Z", 9, "1883"),
+        ("1883-01-01T00:00:00Z", 8, "1880s"),
+        ("-0215-01-01T00:00:00Z", 8, "210s BCE"),
+        ("1850-01-01T00:00:00Z", 7, "19th century"),
+        ("1900-01-01T00:00:00Z", 7, "19th century"),
+        ("2001-01-01T00:00:00Z", 7, "21st century"),
+        ("1201-01-01T00:00:00Z", 7, "13th century"),
+        ("1101-01-01T00:00:00Z", 7, "12th century"),
+        ("-0050-01-01T00:00:00Z", 7, "1st century BCE"),
+        ("-0150-01-01T00:00:00Z", 7, "2nd century BCE"),
+        ("1500-01-01T00:00:00Z", 6, "2nd millennium"),
+        ("-2500-01-01T00:00:00Z", 6, "3rd millennium BCE"),
+    ],
+)
+def test_format_date_shows_only_what_is_known(value: str, precision: int, expected: str) -> None:
+    assert format_date(parse_wikidata_time(value, precision, GREGORIAN)) == expected

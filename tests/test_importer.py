@@ -70,7 +70,7 @@ def test_century_precision_widens_the_search_window() -> None:
     )
 
     assert row is not None
-    assert (row["earliest_year"], row["latest_year"]) == (1800, 1899)
+    assert (row["earliest_year"], row["latest_year"]) == (1801, 1900)
 
 
 def test_end_date_extends_latest_year() -> None:
