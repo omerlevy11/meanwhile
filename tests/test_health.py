@@ -1,3 +1,4 @@
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -26,3 +27,18 @@ def test_startup_opens_a_working_pool(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with TestClient(app), app.state.pool.connection() as conn:
         assert conn.execute("SELECT 1").fetchone() == (1,)
+
+
+def test_request_works_after_the_database_closed_idle_connections(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Serverless Postgres suspends when idle, which closes the pool's connections."""
+    monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
+
+    with TestClient(app), psycopg.connect(TEST_DATABASE_URL, autocommit=True) as admin:
+        with app.state.pool.connection() as conn:
+            idle_pid = conn.info.backend_pid
+        admin.execute("SELECT pg_terminate_backend(%s, 5000)", (idle_pid,))
+
+        with app.state.pool.connection() as conn:
+            assert conn.execute("SELECT 1").fetchone() == (1,)

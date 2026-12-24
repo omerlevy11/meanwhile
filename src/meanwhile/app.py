@@ -38,7 +38,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     url = os.environ.get("DATABASE_URL")
     if not url:
         raise RuntimeError("DATABASE_URL is not set")
-    with ConnectionPool(url, min_size=1, max_size=10) as pool:
+    # Check each connection before use: a database that suspends when idle closes them.
+    check = ConnectionPool.check_connection
+    with ConnectionPool(url, min_size=1, max_size=10, check=check) as pool:
         pool.wait(timeout=10)  # fail at startup, not on the first request
         app.state.pool = pool
         yield
