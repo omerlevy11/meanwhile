@@ -98,7 +98,8 @@
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-let currentEvent = null;
+let currentEvent = null; // shown on screen
+let requestedEvent = null; // last asked for; the years selector reloads this one
 // Each new request bumps its counter; a response that is no longer the latest is dropped.
 let searchRequest = 0;
 let showRequest = 0;
@@ -205,6 +206,7 @@ function renderMeanwhile(body) {
 
 async function show(id, { push = true } = {}) {
   const request = ++showRequest;
+  requestedEvent = id;
   $("meanwhile-status").textContent = "Loading…";
   try {
     const params = new URLSearchParams({ years: $("years").value });
@@ -217,11 +219,14 @@ async function show(id, { push = true } = {}) {
     const url = `/?event=${encodeURIComponent(id)}`;
     if (push && changed) history.pushState({ event: id }, "", url);
     else history.replaceState({ event: id }, "", url);
-    $("event").scrollIntoView({ behavior: "smooth", block: "start" });
-    $("event-title").focus({ preventScroll: true });
+    if (changed) {
+      $("event").scrollIntoView({ behavior: "smooth", block: "start" });
+      $("event-title").focus({ preventScroll: true });
+    }
   } catch (error) {
     if (request !== showRequest) return;
     currentEvent = null;
+    history.replaceState({ event: id }, "", `/?event=${encodeURIComponent(id)}`);
     $("event").hidden = true;
     $("meanwhile").hidden = false;
     $("period").textContent = "";
@@ -240,13 +245,20 @@ $("search-form").addEventListener("submit", (e) => {
   const query = $("search").value.trim();
   if (query) search(query);
 });
-$("years").addEventListener("change", () => { if (currentEvent) show(currentEvent); });
+$("years").addEventListener("change", () => { if (requestedEvent) show(requestedEvent); });
 for (const button of document.querySelectorAll("[data-event]")) {
   button.addEventListener("click", () => show(button.dataset.event));
 }
 window.addEventListener("popstate", () => {
   const id = eventFromUrl();
-  if (id) show(id, { push: false });
+  if (id) {
+    show(id, { push: false });
+    return;
+  }
+  showRequest++; // drop any load still running
+  currentEvent = requestedEvent = null;
+  $("event").hidden = true;
+  $("meanwhile").hidden = true;
 });
 const start = eventFromUrl();
 if (start) show(start, { push: false });
