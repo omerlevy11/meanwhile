@@ -24,9 +24,15 @@ uv run mypy
 ## Meanwhile page
 
 Open http://localhost:8000/ to search for an event and see what else was happening
-elsewhere at the time. Link straight to one with `/?event=Q48314` (Battle of Waterloo).
+elsewhere at the time, on a map and grouped by region. Link straight to one with
+`/?event=Q48314` (Battle of Waterloo). With no event in the address the page opens on
+Waterloo.
+
 It is one HTML file with plain JavaScript (`src/meanwhile/static/index.html`) that calls
-the API below.
+the API below. The map uses [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause,
+bundled in `static/vendor/leaflet` with its license) and OpenStreetMap's standard tiles,
+darkened in CSS. Visitors' browsers load the tiles from tile.openstreetmap.org and the
+fonts (Fraunces, Public Sans) from Google Fonts.
 
 ## API
 

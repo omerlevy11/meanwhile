@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from psycopg_pool import ConnectionPool
 
 from meanwhile import queries
@@ -50,7 +51,9 @@ def get_conn(request: Request) -> Iterator[psycopg.Connection]:
 Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 
 
-PAGE = FilePath(__file__).parent / "static" / "index.html"
+STATIC = FilePath(__file__).parent / "static"
+PAGE = STATIC / "index.html"
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 @app.get("/", include_in_schema=False)

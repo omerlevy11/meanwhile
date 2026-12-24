@@ -35,3 +35,18 @@ def test_page_credits_the_data_source(client: TestClient) -> None:
 
     assert "Wikidata" in page
     assert "CC0" in page
+
+
+def test_page_draws_a_map_with_bundled_leaflet(client: TestClient) -> None:
+    page = client.get("/").text
+
+    assert "/static/vendor/leaflet/leaflet.js" in page
+    assert 'id="map"' in page
+    assert "OpenStreetMap" in page  # tile attribution
+    script = client.get("/static/vendor/leaflet/leaflet.js")
+    assert script.status_code == 200
+    assert "javascript" in script.headers["content-type"]
+
+
+def test_page_supports_dark_mode(client: TestClient) -> None:
+    assert '<meta name="color-scheme" content="dark">' in client.get("/").text
