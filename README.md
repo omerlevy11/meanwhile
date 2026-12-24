@@ -50,8 +50,8 @@ response also carries a readable `display` date.
   - An event listed under several other regions can appear in each.
   - 1,864 events have no region (1,280 of them do have coordinates) and are left out,
     because we can't say where they happened.
-  - An event that already spans many regions (Gaugamela: Africa, Asia, Europe) has
-    few regions left to compare with.
+  - An event that already spans many regions has few regions left to compare with, and
+    the result can be empty: Gaugamela (Africa, Asia, Europe) gets no groups.
 
 ```sh
 curl 'localhost:8000/events?q=siege&from_year=-499&to_year=-400&limit=3'
@@ -78,7 +78,8 @@ Meanwhile needs no new index. It reads the events overlapping the period through
 period index, then ranks them per region with a window function. Without the period
 index the three test cases below took 3.3, 3.2 and 1.5 ms; with it they take 1.3, 2.4 and
 0.2 ms. The cases are Waterloo ±10 years (496 candidates), San Francisco 1906 ±10 years
-(540) and 341 to 321 BCE (26). The region condition is a negated overlap
+(539) and the Gaugamela case, 341 to 321 BCE
+(26 candidates, all sharing a region with it, so the answer is empty). The region condition is a negated overlap
 (`NOT regions && ...`), which a GIN index on `regions` can't serve.
 
 ## Data
