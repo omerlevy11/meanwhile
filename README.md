@@ -9,12 +9,13 @@ For example, in 1815, the year of Waterloo,
 [Mount Tambora](https://en.wikipedia.org/wiki/1815_eruption_of_Mount_Tambora) erupted
 in what is now Indonesia, the most powerful eruption in recorded history. And the
 [Battle of New Orleans](https://en.wikipedia.org/wiki/Battle_of_New_Orleans) was fought
-that January, after the treaty ending the war had already been signed. Ask
+that January, after the treaty ending the war had already been signed (both details
+from the linked Wikipedia articles). Ask
 for `/?event=Q48314` and both show up next to Waterloo, with South American
 independence battles (Maipú, Boyacá, Ayacucho) and the Black War in Tasmania.
 
 The data is 11,113 events from [Wikidata](https://www.wikidata.org/): battles, sieges,
-treaties, earthquakes, eruptions, epidemics and more, from antiquity to today. Dates are
+treaties, earthquakes, eruptions, epidemics and more, from prehistory to today. Dates are
 never shown more precisely than the source gives them, and unknown names, dates and
 places are shown as unknown.
 
@@ -33,7 +34,7 @@ Real results from the full import (`GET /events/{id}/meanwhile`, 10 years either
 
 **1883 eruption of Krakatoa** (Asia), [`/?event=Q8094772`](http://localhost:8000/?event=Q8094772)
 - Africa: Battle of Rorke's Drift (22 to 23 January 1879), Battle of Isandlwana (22 January 1879), Battle of Tel el-Kebir (13 September 1882)
-- Europe: Berne Convention (9 September 1886), Paris Convention for the Protection of Industrial Property (20 March 1883), Heligoland–Zanzibar Treaty (1 July 1890)
+- Europe: Berne Convention for the Protection of Literary and Artistic Works (9 September 1886), Paris Convention for the Protection of Industrial Property (20 March 1883), Heligoland–Zanzibar Treaty (1 July 1890)
 - North America: Wounded Knee Massacre (29 December 1890), Battle of the Little Bighorn (25 June 1876), 1889–1890 pandemic (1889)
 - Oceania: 1886 eruption of Mount Tarawera (10 June 1886), 1888 North Canterbury earthquake (1 September 1888), 1881 Castle Hill earthquake (5 December 1881)
 - South America: Treaty of Ancón (1883), Battle of Tacna (26 May 1880), Battle of Arica (7 June 1880)
@@ -212,9 +213,9 @@ Migrations are plain SQL files applied in order by `python -m meanwhile migrate`
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The snapshot in
   `data/events.jsonl` is CC0 too. Each event links back to its Wikidata item, and to its
   English Wikipedia article where there is one.
-- Map tiles and map data: © [OpenStreetMap](https://www.openstreetmap.org/copyright)
-  contributors, under the ODbL. Tiles are served by the OpenStreetMap Foundation and are
-  shown with attribution on both pages.
+- Map data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
+  under the ODbL. The tiles are OpenStreetMap's standard tiles, served by the OpenStreetMap
+  Foundation and shown with attribution on both pages.
 - [Leaflet](https://leafletjs.com/) 1.9.4: BSD-2-Clause, bundled with its license in
   `src/meanwhile/static/vendor/leaflet/`.
 - Fonts: Fraunces and Public Sans, loaded from Google Fonts (SIL Open Font License).
