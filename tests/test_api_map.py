@@ -6,6 +6,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from meanwhile.queries import _longitude_boxes
 from tests.factories import api_client, record
 
 
@@ -136,3 +137,18 @@ def test_limit_marks_truncated(client: TestClient) -> None:
 )
 def test_invalid_requests_are_rejected(client: TestClient, params: dict[str, Any]) -> None:
     assert client.get("/map/events", params=params).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "west,east,boxes",
+    [
+        (-10, 30, (-10, 30, -10, 30)),
+        (120, -150, (120, 180, -180, -150)),
+        (170, 200, (170, 180, -180, -160)),
+        (-180, 180, (-180, 180, -180, 180)),
+        (-170, 190, (-180, 180, -180, 180)),  # exactly 360: the world
+        (5, 5, (5, 5, 5, 5)),  # zero width stays zero width
+    ],
+)
+def test_longitude_boxes(west: float, east: float, boxes: tuple[float, ...]) -> None:
+    assert _longitude_boxes(west, east) == boxes

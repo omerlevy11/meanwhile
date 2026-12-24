@@ -70,7 +70,7 @@ response also carries a readable `display` date.
   with a known location inside a map area and year range, as GeoJSON
   (`application/geo+json`), most notable first. Longitudes beyond ±180 wrap, so a map's
   raw viewport bounds can be sent as they are. A span of 360° or more means the whole
-  world, and `east` less than `west` means the area crosses the antimeridian. `truncated` is true when more matched than
+  world, and if, after wrapping, `east` is less than `west`, the area crosses the antimeridian. `truncated` is true when more matched than
   `limit` (1 to 2,000). Events with no known location are never on the map.
 
 ```sh

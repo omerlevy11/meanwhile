@@ -28,7 +28,7 @@ Region = Literal[
 NO_NUL = r"^[^\x00]*$"  # PostgreSQL text can't hold NUL; reject it as a 422, not a 500
 LON_HELP = (
     "Longitude. Values beyond ±180 wrap, so a map's raw bounds can be sent; "
-    "east less than west means the area crosses the antimeridian."
+    "if east is less than west after wrapping, the area crosses the antimeridian."
 )
 YEAR_HELP = "Astronomical year: 0 is 1 BCE, -215 is 216 BCE."
 
