@@ -1,8 +1,47 @@
 # meanwhile
 
-Explore historical events by place and period, and answer one question: what else was happening in the world at that time?
+Explore historical events by place and period, and answer one question: what else was
+happening in the world at that time?
 
-Work in progress. Setup, schema notes and dataset attribution will follow with v0.1.
+![The Meanwhile page for the Battle of Waterloo: a dark map with arcs from Belgium to events on other continents, and lists of those events by region](docs/meanwhile-page.png)
+
+For example, in 1815, the year of Waterloo,
+[Mount Tambora](https://en.wikipedia.org/wiki/1815_eruption_of_Mount_Tambora) erupted
+in what is now Indonesia, the most powerful eruption in recorded history. And the
+[Battle of New Orleans](https://en.wikipedia.org/wiki/Battle_of_New_Orleans) was fought
+that January, after the treaty ending the war had already been signed (both details
+from the linked Wikipedia articles). Ask
+for `/?event=Q48314` and both show up next to Waterloo, with South American
+independence battles (Maipú, Boyacá, Ayacucho) and the Black War in Tasmania.
+
+The data is 11,113 events from [Wikidata](https://www.wikidata.org/): battles, sieges,
+treaties, earthquakes, eruptions, epidemics and more, from prehistory to today. Dates are
+never shown more precisely than the source gives them, and unknown names, dates and
+places are shown as unknown.
+
+## Three eras
+
+Real results from the full import (`GET /events/{id}/meanwhile`, 10 years either side,
+3 per region):
+
+**Battle of Zama, 15 October 202 BCE** (Africa), [`/?event=Q200056`](http://localhost:8000/?event=Q200056)
+- Asia: Battle of Wei River (204 BCE)
+- Europe: Battle of Cynoscephalae (197 BCE), Battle of the Metaurus (207 BCE), Battle of Ilipa (206 BCE)
+
+**Siege of Baghdad, 5 to 17 February 1258** (Asia), [`/?event=Q369560`](http://localhost:8000/?event=Q369560)
+- Africa: Battle of Fariskur (6 April 1250), Battle of Salé (17 September 1260)
+- Europe: Battle of Benevento (5 March 1266), Treaty of Paris (11 December 1259), Battle of Durbe (13 July 1260)
+
+**1883 eruption of Krakatoa** (Asia), [`/?event=Q8094772`](http://localhost:8000/?event=Q8094772)
+- Africa: Battle of Rorke's Drift (22 to 23 January 1879), Battle of Isandlwana (22 January 1879), Battle of Tel el-Kebir (13 September 1882)
+- Europe: Berne Convention for the Protection of Literary and Artistic Works (9 September 1886), Paris Convention for the Protection of Industrial Property (20 March 1883), Heligoland–Zanzibar Treaty (1 July 1890)
+- North America: Wounded Knee Massacre (29 December 1890), Battle of the Little Bighorn (25 June 1876), 1889–1890 pandemic (1889)
+- Oceania: 1886 eruption of Mount Tarawera (10 June 1886), 1888 North Canterbury earthquake (1 September 1888), 1881 Castle Hill earthquake (5 December 1881)
+- South America: Treaty of Ancón (1883), Battle of Tacna (26 May 1880), Battle of Arica (7 June 1880)
+
+Older periods have fewer events with a known region, so ancient results are thinner.
+
+![The map page for 1815, give or take 10 years: gold dots across Europe, the Americas, Africa and Asia, with a year slider](docs/map-page.png)
 
 ## Development
 
@@ -167,6 +206,16 @@ Indexes are added together with the queries that need them, each checked with `E
 
 Migrations are plain SQL files applied in order by `python -m meanwhile migrate`.
 
-## License
+## License and attribution
 
-Code: MIT, see [LICENSE](LICENSE). The data license will be stated separately once the dataset is chosen.
+- Code: MIT, see [LICENSE](LICENSE).
+- Event data: [Wikidata](https://www.wikidata.org/), released under
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The snapshot in
+  `data/events.jsonl` is CC0 too. Each event links back to its Wikidata item, and to its
+  English Wikipedia article where there is one.
+- Map data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
+  under the ODbL. The tiles are OpenStreetMap's standard tiles, served by the OpenStreetMap
+  Foundation and shown with attribution on both pages.
+- [Leaflet](https://leafletjs.com/) 1.9.4: BSD-2-Clause, bundled with its license in
+  `src/meanwhile/static/vendor/leaflet/`.
+- Fonts: Fraunces and Public Sans, loaded from Google Fonts (SIL Open Font License).
