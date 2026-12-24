@@ -153,7 +153,7 @@
   <p>Event data from <a href="https://www.wikidata.org/">Wikidata</a>, available under CC0. Map data
   © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Dates are never shown
   more precisely than the source gives them, and are in the source's calendar. Unknown names and places
-  are shown as unknown.</p>
+  are shown as unknown. Your browser loads the map tiles from OpenStreetMap and the fonts from Google Fonts.</p>
 </footer>
 
 <script src="/static/vendor/leaflet/leaflet.js"></script>
@@ -203,20 +203,29 @@ function safeLink(url) {
   }
 }
 
-// How another event's possible years relate to the original's: overlapping, or how far apart.
+// How another event's possible years relate to the original's. Gaps are exact only
+// when both dates are single years; otherwise only the smallest possible gap is known.
 function relation(origin, other) {
   const a = origin.date, b = other.date;
-  if (b.latest_year < a.earliest_year) return `${plural(a.earliest_year - b.latest_year)} before`;
-  if (b.earliest_year > a.latest_year) return `${plural(b.earliest_year - a.latest_year)} after`;
-  return "At the same time";
+  const exact = a.earliest_year === a.latest_year && b.earliest_year === b.latest_year;
+  const gap = (n, side) => `${exact ? "" : "At least "}${plural(n)} ${side}`;
+  if (b.latest_year < a.earliest_year) return gap(a.earliest_year - b.latest_year, "before");
+  if (b.earliest_year > a.latest_year) return gap(b.earliest_year - a.latest_year, "after");
+  return exact ? "Same year" : "Overlapping years";
 }
 
 // A gentle arc between two points, so lines read as connections, not borders.
+// The destination is shifted by 360 degrees when that is the shorter way round.
+function nearSide(from, to) {
+  const delta = to[1] - from[1];
+  return delta > 180 ? [to[0], to[1] - 360] : delta < -180 ? [to[0], to[1] + 360] : to;
+}
+
 function arc(from, to) {
   const [lat1, lon1] = from, [lat2, lon2] = to;
   const mid = [(lat1 + lat2) / 2, (lon1 + lon2) / 2];
   const lift = Math.hypot(lat2 - lat1, lon2 - lon1) * 0.18;
-  const ctrl = [mid[0] + lift, mid[1]];
+  const ctrl = [Math.min(mid[0] + lift, 80), mid[1]];
   const points = [];
   for (let t = 0; t <= 1.0001; t += 0.05) {
     const u = 1 - t;
@@ -242,11 +251,14 @@ function drawMap(body) {
   const origin = body.event;
   const bounds = [];
   const start = origin.location ? [origin.location.lat, origin.location.lon] : null;
+  const drawn = new Set(); // an event listed under several regions is drawn once
   for (const { region, events } of body.regions) {
     const color = regionColor(region);
     for (const event of events) {
-      if (!event.location) continue;
-      const point = [event.location.lat, event.location.lon];
+      if (!event.location || drawn.has(event.id)) continue;
+      drawn.add(event.id);
+      const real = [event.location.lat, event.location.lon];
+      const point = start ? nearSide(start, real) : real;
       bounds.push(point);
       if (start) L.polyline(arc(start, point), { color, weight: 1.2, opacity: 0.45, interactive: false }).addTo(layer);
       const open = el("a", "See its Meanwhile", { href: `/?event=${encodeURIComponent(event.id)}` });
@@ -356,7 +368,11 @@ async function show(id, { push = true } = {}) {
     const url = `/?event=${encodeURIComponent(id)}`;
     if (push && changed) history.pushState({ event: id }, "", url);
     else history.replaceState({ event: id }, "", url);
-    if (changed) $("event-title").focus({ preventScroll: true });
+    if (changed) {
+      const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      $("map").scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+      $("event-title").focus({ preventScroll: true });
+    }
   } catch (error) {
     if (request !== showRequest) return;
     currentEvent = null;
@@ -379,10 +395,13 @@ $("search-form").addEventListener("submit", (e) => {
   const query = $("search").value.trim();
   if (query) search(query);
 });
-document.addEventListener("click", (e) => {
-  if (!e.target.closest(".finder")) $("results").replaceChildren();
-});
-$("search").addEventListener("keydown", (e) => { if (e.key === "Escape") $("results").replaceChildren(); });
+function closeResults() {
+  searchRequest++; // a search still in flight must not reopen the list
+  $("results").replaceChildren();
+  $("search-status").textContent = "";
+}
+document.addEventListener("click", (e) => { if (!e.target.closest(".finder")) closeResults(); });
+$("search").addEventListener("keydown", (e) => { if (e.key === "Escape") closeResults(); });
 $("years").addEventListener("change", () => { if (requestedEvent) show(requestedEvent); });
 for (const button of document.querySelectorAll("[data-event]")) {
   button.addEventListener("click", () => show(button.dataset.event));
