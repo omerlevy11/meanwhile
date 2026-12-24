@@ -1,10 +1,12 @@
 import os
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
+from pathlib import Path as FilePath
 from typing import Annotated, Literal
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
+from fastapi.responses import FileResponse
 from psycopg_pool import ConnectionPool
 
 from meanwhile import queries
@@ -46,6 +48,15 @@ def get_conn(request: Request) -> Iterator[psycopg.Connection]:
 
 
 Conn = Annotated[psycopg.Connection, Depends(get_conn)]
+
+
+PAGE = FilePath(__file__).parent / "static" / "index.html"
+
+
+@app.get("/", include_in_schema=False)
+def home() -> FileResponse:
+    """The Meanwhile page: a plain HTML page that calls the API below."""
+    return FileResponse(PAGE, media_type="text/html")
 
 
 @app.get("/health")

@@ -21,6 +21,13 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
+## Meanwhile page
+
+Open http://localhost:8000/ to search for an event and see what else was happening
+elsewhere at the time. Link straight to one with `/?event=Q48314` (Battle of Waterloo).
+It is one HTML file with plain JavaScript (`src/meanwhile/static/index.html`) that calls
+the API below.
+
 ## API
 
 Years are astronomical, as in Wikidata: `0` is 1 BCE and `-215` is 216 BCE. Every

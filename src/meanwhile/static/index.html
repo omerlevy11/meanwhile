@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meanwhile: what else was happening in the world</title>
+<style>
+  :root {
+    --ink: #1f2328; --muted: #5d646d; --line: #d9dde2; --paper: #fbfaf7;
+    --accent: #8a4b14; --card: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font: 600 2.2rem/1.1 Georgia, "Times New Roman", serif; margin: 0 0 4px; }
+  h2 { font: 600 1.5rem/1.2 Georgia, serif; margin: 0; }
+  h3 { font-size: .8rem; letter-spacing: .08em; text-transform: uppercase;
+       color: var(--accent); margin: 0 0 8px; }
+  .lede { color: var(--muted); margin: 0 0 24px; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  input[type=search] { flex: 1 1 280px; padding: 10px 12px; font: inherit;
+    border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+  button, select { font: inherit; padding: 10px 14px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  button[type=submit] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .hint { color: var(--muted); font-size: .9rem; margin: 0 0 24px; }
+  .hint button { padding: 2px 8px; font-size: .9rem; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  #results li button { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line);
+    border-radius: 0; background: none; padding: 10px 4px; }
+  #results li button:hover { background: #f1eee8; }
+  .meta { color: var(--muted); font-size: .9rem; }
+  #event { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 20px; margin: 24px 0; }
+  #event .meta { margin-top: 4px; }
+  .controls { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; color: var(--muted); }
+  #regions { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .region { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  .region li { padding: 8px 0; border-top: 1px solid var(--line); }
+  .region li:first-child { border-top: 0; padding-top: 0; }
+  a { color: var(--accent); }
+  .status { color: var(--muted); }
+  [hidden] { display: none !important; }
+  footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Meanwhile</h1>
+  <p class="lede">Pick an event and see what else was happening elsewhere in the world at the time.</p>
+
+  <form id="search-form" role="search">
+    <input id="search" type="search" name="q" placeholder="Search events, e.g. Waterloo" required
+           maxlength="200" aria-label="Search events by name">
+    <button type="submit">Search</button>
+  </form>
+  <p class="hint">Try:
+    <button type="button" data-event="Q48314">Battle of Waterloo</button>
+    <button type="button" data-event="Q83224">Battle of Hastings</button>
+    <button type="button" data-event="Q179591">Battle of Cannae</button>
+  </p>
+
+  <p id="search-status" class="status" role="status"></p>
+  <ul id="results"></ul>
+
+  <section id="event" hidden aria-live="polite">
+    <h2 id="event-title"></h2>
+    <div id="event-meta" class="meta"></div>
+    <div id="event-source" class="meta"></div>
+  </section>
+
+  <section id="meanwhile" hidden>
+    <div class="controls">
+      <label for="years">Meanwhile, within</label>
+      <select id="years">
+        <option value="0">the same years</option>
+        <option value="10" selected>10 years</option>
+        <option value="25">25 years</option>
+        <option value="50">50 years</option>
+        <option value="100">100 years</option>
+      </select>
+      <span id="period" class="meta"></span>
+    </div>
+    <p id="meanwhile-status" class="status" role="status"></p>
+    <div id="regions"></div>
+  </section>
+
+  <footer>
+    Event data from <a href="https://www.wikidata.org/">Wikidata</a>, available under CC0.
+    Dates are shown no more precisely than the source gives them, in the source's calendar.
+    Unknown values are shown as unknown.
+  </footer>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let currentEvent = null;
+
+function el(tag, text, attrs = {}) {
+  const node = document.createElement(tag);
+  if (text !== undefined && text !== null) node.textContent = text;
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  return node;
+}
+
+function eventName(event) {
+  return event.label ?? `Unnamed event (${event.id})`;
+}
+
+function placeText(event) {
+  const parts = event.countries.length ? event.countries.join(", ") : "Place unknown";
+  return event.regions.length ? `${parts} · ${event.regions.join(", ")}` : parts;
+}
+
+function astronomicalYear(year) {
+  return year <= 0 ? `${1 - year} BCE` : `${year}`;
+}
+
+async function getJSON(url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    const error = new Error(response.status === 404 ? "Event not found." : "Something went wrong.");
+    error.status = response.status;
+    throw error;
+  }
+  return response.json();
+}
+
+async function search(query) {
+  $("search-status").textContent = "Searching…";
+  $("results").replaceChildren();
+  try {
+    const params = new URLSearchParams({ q: query, limit: "10" });
+    const body = await getJSON(`/events?${params}`);
+    $("search-status").textContent = body.events.length ? "" : "No events match that name.";
+    for (const event of body.events) {
+      const button = el("button", null, { type: "button" });
+      button.append(el("strong", eventName(event)), el("div", `${event.date.display} · ${placeText(event)}`, { class: "meta" }));
+      button.addEventListener("click", () => show(event.id));
+      const item = el("li");
+      item.append(button);
+      $("results").append(item);
+    }
+  } catch (error) {
+    $("search-status").textContent = error.message;
+  }
+}
+
+function renderEvent(event) {
+  $("event-title").textContent = eventName(event);
+  $("event-meta").textContent = `${event.date.display} · ${placeText(event)}`;
+  const source = $("event-source");
+  source.replaceChildren("Source: ", el("a", "Wikidata", { href: event.source.wikidata_url }));
+  if (event.source.wikipedia_url) {
+    source.append(" · ", el("a", "Wikipedia", { href: event.source.wikipedia_url }));
+  }
+  $("event").hidden = false;
+}
+
+function renderMeanwhile(body) {
+  const { from_year, to_year } = body.period;
+  $("period").textContent = `(${astronomicalYear(from_year)} to ${astronomicalYear(to_year)})`;
+  $("meanwhile-status").textContent = body.regions.length
+    ? ""
+    : "No events with a known place found in other regions for this period. Try a wider range.";
+  const groups = body.regions.map(({ region, events }) => {
+    const card = el("div", null, { class: "region" });
+    const list = el("ul");
+    for (const event of events) {
+      const item = el("li");
+      const link = el("a", eventName(event), { href: `/?event=${encodeURIComponent(event.id)}` });
+      link.addEventListener("click", (e) => { e.preventDefault(); show(event.id); });
+      item.append(link, el("div", event.date.display, { class: "meta" }));
+      list.append(item);
+    }
+    card.append(el("h3", region), list);
+    return card;
+  });
+  $("regions").replaceChildren(...groups);
+  $("meanwhile").hidden = false;
+}
+
+async function show(id) {
+  $("meanwhile-status").textContent = "Loading…";
+  try {
+    const params = new URLSearchParams({ years: $("years").value });
+    const body = await getJSON(`/events/${encodeURIComponent(id)}/meanwhile?${params}`);
+    currentEvent = id;
+    renderEvent(body.event);
+    renderMeanwhile(body);
+    history.replaceState(null, "", `/?event=${encodeURIComponent(id)}`);
+    $("event").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (error) {
+    $("meanwhile").hidden = false;
+    $("regions").replaceChildren();
+    $("meanwhile-status").textContent = error.message;
+  }
+}
+
+$("search-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const query = $("search").value.trim();
+  if (query) search(query);
+});
+$("years").addEventListener("change", () => { if (currentEvent) show(currentEvent); });
+for (const button of document.querySelectorAll("[data-event]")) {
+  button.addEventListener("click", () => show(button.dataset.event));
+}
+const start = new URLSearchParams(location.search).get("event");
+if (start && /^Q[1-9][0-9]*$/.test(start)) show(start);
+</script>
+</body>
+</html>
