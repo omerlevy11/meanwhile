@@ -75,3 +75,51 @@ def search_events(
     with conn.cursor(row_factory=dict_row) as cursor:
         cursor.execute(query, params)
         return cursor.fetchall()
+
+
+# For each region other than the event's own, the most notable events whose
+# possible years overlap the period. An event listed under several regions can
+# appear in each of them; events with no known region are left out, since we
+# can't say where they happened.
+_MEANWHILE = f"""
+WITH ranked AS (
+    SELECT r.region AS meanwhile_region,
+           row_number() OVER (
+               PARTITION BY r.region ORDER BY e.sitelinks DESC, e.wikidata_id
+           ) AS rank,
+           {EVENT_COLUMNS}
+    FROM events AS e
+    CROSS JOIN LATERAL unnest(e.regions) AS r(region)
+    WHERE e.earliest_year <= %(to_year)s
+      AND e.latest_year >= %(from_year)s
+      AND e.wikidata_id <> %(wikidata_id)s
+      AND NOT r.region = ANY (%(exclude_regions)s::text[])
+)
+SELECT * FROM ranked
+WHERE rank <= %(per_region)s
+ORDER BY meanwhile_region, rank
+"""
+
+
+def meanwhile(
+    conn: psycopg.Connection,
+    *,
+    wikidata_id: str,
+    from_year: int,
+    to_year: int,
+    exclude_regions: list[str],
+    per_region: int,
+) -> list[dict[str, Any]]:
+    """Rows ordered by region, then rank, each with its group in `meanwhile_region`."""
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(
+            _MEANWHILE,
+            {
+                "wikidata_id": wikidata_id,
+                "from_year": from_year,
+                "to_year": to_year,
+                "exclude_regions": exclude_regions,
+                "per_region": per_region,
+            },
+        )
+        return cursor.fetchall()

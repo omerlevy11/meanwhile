@@ -55,6 +55,27 @@ class SearchResults(BaseModel):
     )
 
 
+class Period(BaseModel):
+    from_year: int
+    to_year: int
+
+
+class RegionEvents(BaseModel):
+    region: str
+    events: list[Event]
+
+
+class Meanwhile(BaseModel):
+    event: Event
+    period: Period = Field(
+        description="Astronomical years compared: the event's possible years, widened by `years`."
+    )
+    regions: list[RegionEvents] = Field(
+        description="Regions other than the event's own that have events in the period, "
+        "alphabetically. Events with no known region are not included."
+    )
+
+
 def _historical(row: dict[str, Any], prefix: str) -> HistoricalDate | None:
     if row[f"{prefix}_year"] is None:
         return None

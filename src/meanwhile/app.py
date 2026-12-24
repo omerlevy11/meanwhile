@@ -8,7 +8,14 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from psycopg_pool import ConnectionPool
 
 from meanwhile import queries
-from meanwhile.schemas import Event, SearchResults, event_from_row
+from meanwhile.schemas import (
+    Event,
+    Meanwhile,
+    Period,
+    RegionEvents,
+    SearchResults,
+    event_from_row,
+)
 
 WIKIDATA_ID = r"^Q[1-9][0-9]*$"
 Region = Literal[
@@ -94,3 +101,35 @@ def get_event(
     if row is None:
         raise HTTPException(status_code=404, detail="event not found")
     return event_from_row(row)
+
+
+@app.get("/events/{wikidata_id}/meanwhile", response_model=Meanwhile)
+def meanwhile(
+    conn: Conn,
+    wikidata_id: Annotated[str, Path(pattern=WIKIDATA_ID, examples=["Q179591"])],
+    years: Annotated[
+        int, Query(ge=0, le=100, description="Widen the period by this many years each side.")
+    ] = 10,
+    per_region: Annotated[int, Query(ge=1, le=10)] = 3,
+) -> Meanwhile:
+    """What else was happening elsewhere in the world at the time of this event."""
+    row = queries.get_event(conn, wikidata_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="event not found")
+    period = Period(from_year=row["earliest_year"] - years, to_year=row["latest_year"] + years)
+    rows = queries.meanwhile(
+        conn,
+        wikidata_id=wikidata_id,
+        from_year=period.from_year,
+        to_year=period.to_year,
+        exclude_regions=row["regions"],
+        per_region=per_region,
+    )
+    grouped: dict[str, list[Event]] = {}
+    for other in rows:
+        grouped.setdefault(other["meanwhile_region"], []).append(event_from_row(other))
+    return Meanwhile(
+        event=event_from_row(row),
+        period=period,
+        regions=[RegionEvents(region=r, events=events) for r, events in grouped.items()],
+    )
