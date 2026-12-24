@@ -36,7 +36,11 @@ def test_migrate_twice_is_a_no_op(conn: psycopg.Connection) -> None:
     first = migrate(conn)
     second = migrate(conn)
 
-    assert first == ["001_create_events.sql", "002_event_places_and_notability.sql"]
+    assert first == [
+        "001_create_events.sql",
+        "002_event_places_and_notability.sql",
+        "003_search_indexes.sql",
+    ]
     assert second == []
 
 
@@ -101,3 +105,18 @@ def test_invalid_rows_are_rejected(conn: psycopg.Connection, overrides: dict[str
 
     with pytest.raises((psycopg.errors.CheckViolation, psycopg.errors.InvalidTextRepresentation)):
         insert_event(conn, **overrides)
+
+
+def test_search_indexes_exist(conn: psycopg.Connection) -> None:
+    migrate(conn)
+    rows = conn.execute(
+        "SELECT indexname FROM pg_indexes WHERE tablename = 'events' AND indexname LIKE %s",
+        ("events_%_search_idx",),
+    ).fetchall()
+
+    assert sorted(name for (name,) in rows) == [
+        "events_countries_search_idx",
+        "events_label_search_idx",
+        "events_period_search_idx",
+        "events_rank_search_idx",
+    ]

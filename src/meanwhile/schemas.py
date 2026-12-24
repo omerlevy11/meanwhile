@@ -48,6 +48,13 @@ class Event(BaseModel):
     source: Source
 
 
+class SearchResults(BaseModel):
+    events: list[Event]
+    next_offset: int | None = Field(
+        description="Offset of the next page, or null when this is the last page."
+    )
+
+
 def _historical(row: dict[str, Any], prefix: str) -> HistoricalDate | None:
     if row[f"{prefix}_year"] is None:
         return None

@@ -1,41 +1,15 @@
-import json
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from meanwhile.app import app, get_conn
-from meanwhile.db import migrate
-from meanwhile.importer import import_snapshot
-
-JULIAN = "http://www.wikidata.org/entity/Q1985786"
-
-
-def record(**overrides: Any) -> dict[str, Any]:
-    base: dict[str, Any] = {
-        "qid": "Q179591",
-        "label": "Battle of Cannae",
-        "description": "battle of the Second Punic War",
-        "event_type": "battle",
-        "sitelinks": 80,
-        "start": {"time": "-0215-07-29T00:00:00Z", "precision": 11, "calendar": JULIAN},
-        "end": None,
-        "coordinates": {"lon": 16.1325, "lat": 41.306388888},
-        "countries": ["Ancient Rome", "Italy"],
-        "continents": ["Europe"],
-        "wikipedia_url": "https://en.wikipedia.org/wiki/Battle_of_Cannae",
-    }
-    base.update(overrides)
-    return base
+from tests.factories import JULIAN, api_client, record
 
 
 @pytest.fixture
 def client(conn: psycopg.Connection, tmp_path: Path) -> Iterator[TestClient]:
-    migrate(conn)
-    snapshot = tmp_path / "events.jsonl"
     records = [
         record(),
         record(
@@ -67,17 +41,8 @@ def client(conn: psycopg.Connection, tmp_path: Path) -> Iterator[TestClient]:
             end={"time": "1918-11-11T00:00:00Z", "precision": 11, "calendar": None},
         ),
     ]
-    snapshot.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
-    import_snapshot(conn, snapshot)
-
-    def test_conn() -> Iterator[psycopg.Connection]:
-        yield conn
-
-    app.dependency_overrides[get_conn] = test_conn
-    try:
-        yield TestClient(app)
-    finally:
-        app.dependency_overrides.clear()
+    with api_client(conn, tmp_path, records) as test_client:
+        yield test_client
 
 
 def test_get_event_returns_dates_place_and_source(client: TestClient) -> None:

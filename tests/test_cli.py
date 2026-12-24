@@ -21,8 +21,12 @@ def test_migrate_command_applies_and_commits(monkeypatch: pytest.MonkeyPatch) ->
         assert main(["migrate"]) == 0
 
         with psycopg.connect(TEST_DATABASE_URL) as conn:
-            row = conn.execute("SELECT name FROM schema_migrations").fetchall()
-        assert row == [("001_create_events.sql",), ("002_event_places_and_notability.sql",)]
+            rows = conn.execute("SELECT name FROM schema_migrations ORDER BY name").fetchall()
+        assert [name for (name,) in rows] == [
+            "001_create_events.sql",
+            "002_event_places_and_notability.sql",
+            "003_search_indexes.sql",
+        ]
     finally:
         reset()
 
