@@ -21,6 +21,45 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
+## API
+
+Years are astronomical, as in Wikidata: `0` is 1 BCE and `-215` is 216 BCE. Every
+response also carries a readable `display` date.
+
+- `GET /events/{id}`: one event by Wikidata ID, with its source links.
+- `GET /events?q=&from_year=&to_year=&region=&country=&limit=&offset=`: events that
+  match every given filter, most notable (most Wikipedia/Wikimedia sitelinks) first.
+  - `q`: case-insensitive text in the event's name. Events with no English name are
+    found only by the other filters.
+  - `from_year`, `to_year`: events whose possible years overlap this period, so a
+    "19th century" event (1801 to 1900) is found by any of those years. Either side
+    may be left open.
+  - `region`: one of Africa, Antarctica, Asia, Europe, North America, Oceania,
+    South America. `country`: an exact country name as Wikidata labels it
+    (e.g. `Ancient Rome`, `Italy`). Events with no known place never match these.
+  - `limit` (1 to 100, default 20) and `offset`; `next_offset` is null on the last page.
+
+```sh
+curl 'localhost:8000/events?q=siege&from_year=-499&to_year=-400&limit=3'
+```
+
+## Indexes
+
+Measured with `EXPLAIN ANALYZE` on the full snapshot (11,113 events), PostgreSQL 18,
+time of the query's top plan node with and without the index (`migrations/003`):
+
+| Index | Serves | Example | Without | With |
+|---|---|---|---|---|
+| `(sitelinks DESC, wikidata_id)` | ranking; lets a broad search stop after one page | no filters | 9.7 ms | 0.1 ms |
+| trigram GIN on `label` | `q` (`ILIKE '%...%'`, which a btree can't serve) | `q=waterloo` | 10.0 ms | 0.2 ms |
+| `(earliest_year, latest_year)` | narrow periods | 500 to 401 BCE (42 rows) | 2.1 ms | 0.3 ms |
+| GIN on `countries` | rare countries | `country=Peru` (72 rows) | 3.7 ms | 0.4 ms |
+
+For common filters (a busy period, `Europe`, `Japan`) the planner walks the ranking
+index and filters as it goes, which is faster than either filter index. `regions` has no
+index: the rarest region takes 1.6 ms without one, so it isn't worth the upkeep yet.
+`wikidata_id` lookups use the unique constraint's index (0.06 ms).
+
 ## Data
 
 Events come from [Wikidata](https://www.wikidata.org/) (CC0). `data/events.jsonl` is a committed

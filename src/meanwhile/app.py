@@ -1,16 +1,21 @@
 import os
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException, Path, Request
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from psycopg_pool import ConnectionPool
 
 from meanwhile import queries
-from meanwhile.schemas import Event, event_from_row
+from meanwhile.schemas import Event, SearchResults, event_from_row
 
 WIKIDATA_ID = r"^Q[1-9][0-9]*$"
+Region = Literal[
+    "Africa", "Antarctica", "Asia", "Europe", "North America", "Oceania", "South America"
+]
+NO_NUL = r"^[^\x00]*$"  # PostgreSQL text can't hold NUL; reject it as a 422, not a 500
+YEAR_HELP = "Astronomical year: 0 is 1 BCE, -215 is 216 BCE."
 
 
 @asynccontextmanager
@@ -39,6 +44,44 @@ Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/events", response_model=SearchResults)
+def search_events(
+    conn: Conn,
+    q: Annotated[
+        str | None,
+        Query(
+            min_length=1, max_length=200, pattern=NO_NUL, description="Text in the event's name."
+        ),
+    ] = None,
+    from_year: Annotated[int | None, Query(description=YEAR_HELP)] = None,
+    to_year: Annotated[int | None, Query(description=YEAR_HELP)] = None,
+    region: Region | None = None,
+    country: Annotated[str | None, Query(min_length=1, max_length=200, pattern=NO_NUL)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0, le=2**31 - 1)] = 0,
+) -> SearchResults:
+    """Events matching all given filters, most notable first.
+
+    The period filter matches every event whose possible years overlap it.
+    """
+    if from_year is not None and to_year is not None and from_year > to_year:
+        raise HTTPException(status_code=422, detail="from_year must not be after to_year")
+    rows = queries.search_events(
+        conn,
+        text=q,
+        from_year=from_year,
+        to_year=to_year,
+        region=region,
+        country=country,
+        limit=limit + 1,  # one extra row says whether there is a next page
+        offset=offset,
+    )
+    return SearchResults(
+        events=[event_from_row(row) for row in rows[:limit]],
+        next_offset=offset + limit if len(rows) > limit else None,
+    )
 
 
 @app.get("/events/{wikidata_id}", response_model=Event)

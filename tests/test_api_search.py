@@ -1,0 +1,165 @@
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any, get_args
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from meanwhile.app import Region
+from meanwhile.importer import REGIONS
+from tests.factories import JULIAN, api_client, record
+
+RECORDS = [
+    record(),  # Battle of Cannae, 216 BCE, Europe, sitelinks 80
+    record(
+        qid="Q361",
+        label="World War I",
+        sitelinks=250,
+        start={"time": "1914-07-28T00:00:00Z", "precision": 11, "calendar": None},
+        end={"time": "1918-11-11T00:00:00Z", "precision": 11, "calendar": None},
+        countries=["France", "Germany"],
+        continents=["Europe", "Asia"],
+    ),
+    record(
+        qid="Q3",
+        label="Long drought",
+        sitelinks=5,
+        start={"time": "1850-01-01T00:00:00Z", "precision": 7, "calendar": None},
+        coordinates=None,
+        countries=["India"],
+        continents=["Asia"],
+    ),
+    record(
+        qid="Q4",
+        label="100% literal battle",
+        sitelinks=1,
+        start={"time": "-0545-01-01T00:00:00Z", "precision": 9, "calendar": JULIAN},
+        coordinates=None,
+        countries=[],
+        continents=[],
+    ),
+    record(qid="Q5", label=None, sitelinks=0, countries=[], continents=[]),
+]
+
+
+@pytest.fixture
+def client(conn: psycopg.Connection, tmp_path: Path) -> Iterator[TestClient]:
+    with api_client(conn, tmp_path, RECORDS) as test_client:
+        yield test_client
+
+
+def ids(client: TestClient, **params: Any) -> list[str]:
+    response = client.get("/events", params=params)
+    assert response.status_code == 200, response.text
+    return [event["id"] for event in response.json()["events"]]
+
+
+def test_no_filters_returns_all_events_most_notable_first(client: TestClient) -> None:
+    assert ids(client) == ["Q361", "Q179591", "Q3", "Q4", "Q5"]
+
+
+def test_results_use_the_event_shape(client: TestClient) -> None:
+    body = client.get("/events", params={"q": "cannae"}).json()
+
+    assert body["next_offset"] is None
+    assert body["events"] == [client.get("/events/Q179591").json()]
+
+
+def test_text_search_is_case_insensitive_substring_of_label(client: TestClient) -> None:
+    assert ids(client, q="CANNAE") == ["Q179591"]
+    assert ids(client, q="battle") == ["Q179591", "Q4"]
+
+
+def test_text_search_treats_like_wildcards_literally(client: TestClient) -> None:
+    assert ids(client, q="0%") == ["Q4"]
+    assert ids(client, q="_") == []
+    assert ids(client, q="\\") == []
+
+
+def test_period_returns_events_overlapping_it(client: TestClient) -> None:
+    assert ids(client, from_year=1901, to_year=1920) == ["Q361"]
+    assert ids(client, from_year=1918, to_year=1950) == ["Q361"]
+
+
+def test_period_uses_astronomical_years_for_bce(client: TestClient) -> None:
+    # -215 is 216 BCE (year 0 is 1 BCE).
+    assert ids(client, from_year=-215, to_year=-215) == ["Q179591", "Q5"]
+    assert ids(client, from_year=-214, to_year=0) == []
+
+
+def test_imprecise_date_matches_anywhere_in_its_range(client: TestClient) -> None:
+    # "19th century" (precision 7) spans 1801-1900.
+    assert ids(client, from_year=1801, to_year=1801) == ["Q3"]
+    assert ids(client, from_year=1900, to_year=1900) == ["Q3"]
+    assert "Q3" not in ids(client, to_year=1800)
+
+
+def test_period_may_be_open_on_either_side(client: TestClient) -> None:
+    assert ids(client, from_year=1901) == ["Q361"]
+    assert ids(client, to_year=-500) == ["Q4"]
+
+
+def test_period_ending_before_it_starts_is_rejected(client: TestClient) -> None:
+    response = client.get("/events", params={"from_year": 1920, "to_year": 1900})
+
+    assert response.status_code == 422
+    assert "from_year" in response.text
+
+
+def test_region_filter(client: TestClient) -> None:
+    assert ids(client, region="Asia") == ["Q361", "Q3"]
+
+
+def test_unknown_region_is_rejected(client: TestClient) -> None:
+    assert client.get("/events", params={"region": "Atlantis"}).status_code == 422
+
+
+def test_country_filter_matches_any_listed_country(client: TestClient) -> None:
+    assert ids(client, country="Italy") == ["Q179591"]
+    assert ids(client, country="Ancient Rome") == ["Q179591"]
+    assert ids(client, country="ital") == []
+
+
+def test_events_without_location_or_place_are_still_found(client: TestClient) -> None:
+    assert ids(client, q="drought") == ["Q3"]
+    assert ids(client, to_year=-500) == ["Q4"]
+
+
+def test_filters_combine(client: TestClient) -> None:
+    assert ids(client, q="battle", region="Europe", from_year=-300, to_year=-100) == ["Q179591"]
+
+
+def test_pagination(client: TestClient) -> None:
+    first = client.get("/events", params={"limit": 2}).json()
+    second = client.get("/events", params={"limit": 2, "offset": 2}).json()
+    last = client.get("/events", params={"limit": 2, "offset": 4}).json()
+
+    assert [e["id"] for e in first["events"]] == ["Q361", "Q179591"]
+    assert first["next_offset"] == 2
+    assert [e["id"] for e in second["events"]] == ["Q3", "Q4"]
+    assert second["next_offset"] == 4
+    assert [e["id"] for e in last["events"]] == ["Q5"]
+    assert last["next_offset"] is None
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"limit": 0},
+        {"limit": 101},
+        {"offset": -1},
+        {"q": ""},
+        {"q": "x" * 201},
+        {"from_year": "216 BCE"},
+        {"q": "a\x00b"},
+        {"country": "\x00"},
+        {"offset": 10**20},
+    ],
+)
+def test_invalid_parameters_are_rejected(client: TestClient, params: dict[str, Any]) -> None:
+    assert client.get("/events", params=params).status_code == 422
+
+
+def test_region_choices_match_the_imported_regions() -> None:
+    assert get_args(Region) == REGIONS
