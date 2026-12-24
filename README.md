@@ -60,6 +60,14 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
+## Deployment
+
+The app is set up for [Vercel](https://vercel.com/docs/frameworks/backend/fastapi) with a
+[Neon](https://neon.com/) Postgres database (PostGIS included), both in Frankfurt
+(`vercel.json`). It needs one environment variable, `DATABASE_URL`, which Neon's Vercel
+integration sets. Each production build applies pending migrations and imports
+`data/events.jsonl` before the new version goes live; preview builds leave the database alone.
+
 ## Meanwhile page
 
 Open http://localhost:8000/ to search for an event and see what else was happening
