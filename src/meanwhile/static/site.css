@@ -15,10 +15,12 @@ a { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 45%, 
 a:hover { text-decoration-color: currentColor; }
 :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 button, select, input { font: inherit; color: inherit; }
-/* iOS Safari zooms into a field set below 16px when it gets focus. */
-select, input { font-size: max(16px, 1em); }
-/* Touch screens: Apple's minimum tap target is 44 by 44 points. */
-@media (pointer: coarse) { button, select { min-height: 44px; } }
+/* Touch screens: iOS Safari zooms into a field set below 16px when it gets focus, and Apple's
+   minimum tap target is 44 by 44 points. */
+@media (pointer: coarse) {
+  select, input { font-size: max(16px, 1em); }
+  button, select { min-height: 44px; }
+}
 h1 { font: 600 clamp(2.4rem, 6vw, 3.6rem)/0.95 var(--serif); margin: 0; letter-spacing: -0.02em;
      font-variation-settings: "opsz" 144; }
 .leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) saturate(.35) brightness(.9) contrast(1.05); }
