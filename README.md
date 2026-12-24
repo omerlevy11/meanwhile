@@ -51,8 +51,11 @@ forcing them into a `date` column:
   (Wikidata codes 6 to 11). Month and day are `NULL` when finer than the precision, never a
   placeholder `01-01`. A check constraint forbids a day without a month.
 - **Ranges.** An optional end date has its own precision. `earliest_year` and `latest_year`
-  hold every year the event may touch, widened by precision ("1850, century" becomes 1800
-  to 1899) and by the end date, so period searches compare two integers.
+  hold every year the event may touch, widened by precision and by the end date, so period
+  searches compare two integers. Coarse precisions follow Wikidata's own reading
+  ([Help:Dates](https://www.wikidata.org/wiki/Help:Dates)): decades run 1880-1889, centuries
+  and millennia are ordinal, so "1850, century" means the 19th century, 1801 to 1900. BCE
+  periods mirror that (the 1st century BCE is 100 to 1 BCE).
 - **Calendar.** Wikidata records whether a date is Julian or Gregorian; the start date's
   calendar is kept as given, not converted.
 - **Unknown stays unknown.** Location is nullable, and so is `label`: about 370 events have no
