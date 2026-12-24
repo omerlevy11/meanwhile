@@ -9,28 +9,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Public+Sans:wght@400;600&display=swap">
 <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/site.css">
 <style>
-  :root {
-    --night: #0e1626; --surface: #16213a; --line: #283653;
-    --text: #ece4d0; --muted: #9aa6bd; --brass: #e2b04a;
-    --africa: #f0a35e; --antarctica: #a9dcea; --asia: #ef6f6c; --europe: #7ea8ff;
-    --north-america: #63c99b; --oceania: #c193f2; --south-america: #f08fc0;
-    --serif: "Fraunces", Georgia, serif;
-    --sans: "Public Sans", system-ui, sans-serif;
-  }
-  * { box-sizing: border-box; }
-  html { background: var(--night); }
-  body { margin: 0; color: var(--text); font: 17px/1.55 var(--sans); }
-  a { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
-      text-underline-offset: 3px; }
-  a:hover { text-decoration-color: currentColor; }
-  :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
-  button, select, input { font: inherit; color: inherit; }
 
   header { display: grid; grid-template-columns: auto minmax(0, 520px); justify-content: space-between;
            align-items: end; gap: 16px 40px; padding: 28px clamp(16px, 4vw, 48px) 20px; }
-  h1 { font: 600 clamp(2.4rem, 6vw, 3.6rem)/0.95 var(--serif); margin: 0; letter-spacing: -0.02em;
-       font-variation-settings: "opsz" 144; }
   .tagline { margin: 8px 0 0; color: var(--muted); max-width: 34ch; }
   .finder { position: relative; }
   .finder form { display: flex; gap: 8px; }
@@ -39,8 +22,9 @@
   .finder input::placeholder { color: var(--muted); }
   .finder button[type=submit] { padding: 11px 18px; border-radius: 10px; border: 0;
                                 background: var(--brass); color: var(--night); font-weight: 600; cursor: pointer; }
-  .try { margin: 10px 0 0; color: var(--muted); font-size: .92rem; }
-  .try button { background: none; border: 0; padding: 0; margin-left: 10px; cursor: pointer;
+  .try { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px;
+         margin: 10px 0 0; color: var(--muted); font-size: .92rem; }
+  .try button { background: none; border: 0; padding: 0; cursor: pointer;
                 color: var(--text); text-decoration: underline; text-underline-offset: 3px;
                 text-decoration-color: var(--line); }
   #results { position: absolute; z-index: 2000; left: 0; right: 0; top: 52px; margin: 0; padding: 6px;
@@ -54,14 +38,6 @@
   #search-status { margin: 8px 0 0; color: var(--muted); font-size: .92rem; min-height: 1.2em; }
 
   #map { height: clamp(300px, 52vh, 560px); background: #0a1120; border-block: 1px solid var(--line); }
-  .leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) saturate(.35) brightness(.9) contrast(1.05); }
-  .leaflet-container { font: inherit; }
-  .leaflet-control-attribution { background: rgba(14, 22, 38, .8) !important; color: var(--muted); }
-  .leaflet-control-attribution a { color: var(--text); }
-  .leaflet-bar a { background: var(--surface); color: var(--text); border-color: var(--line); }
-  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface); color: var(--text); }
-  .leaflet-popup-content { margin: 12px 14px; }
-  .leaflet-popup-content strong { font-family: var(--serif); font-weight: 600; }
   .origin-pulse { animation: pulse 2.4s ease-out infinite; transform-origin: center; transform-box: fill-box; }
   @keyframes pulse { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
   @media (prefers-reduced-motion: reduce) { .origin-pulse { animation: none; opacity: .35; } }
@@ -89,13 +65,9 @@
   .region .relation { color: var(--swatch); font-size: .93rem; }
   .region .unmapped { color: var(--muted); font-size: .85rem; font-style: italic; }
 
-  footer { padding: 24px clamp(16px, 4vw, 48px) 40px; color: var(--muted); font-size: .88rem;
-           border-top: 1px solid var(--line); }
-  footer p { max-width: 75ch; margin: 0; }
-  [hidden] { display: none !important; }
 
   @media (max-width: 760px) {
-    header { grid-template-columns: 1fr; }
+    header { grid-template-columns: minmax(0, 1fr); }
     #event { grid-template-columns: 1fr; }
     .window { text-align: left; }
   }
@@ -104,8 +76,12 @@
 <body>
 <header>
   <div>
-    <h1>Meanwhile</h1>
+    <h1><a href="/">Meanwhile</a></h1>
     <p class="tagline">Pick a moment in history and see what else was happening around the world.</p>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="/" aria-current="page">What else was happening</a>
+      <a href="/map">Map of events by year</a>
+    </nav>
   </div>
   <div class="finder">
     <form id="search-form" role="search">
@@ -376,7 +352,7 @@ async function show(id, { push = true } = {}) {
     const url = `/?event=${encodeURIComponent(id)}`;
     if (push && changed) history.pushState({ event: id }, "", url);
     else history.replaceState({ event: id }, "", url);
-    if (changed) {
+    if (changed && push) { // a click, not the first load or Back/Forward
       const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
       $("map").scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
       $("event-title").focus({ preventScroll: true });

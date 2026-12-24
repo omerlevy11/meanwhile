@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -50,3 +51,38 @@ def test_page_draws_a_map_with_bundled_leaflet(client: TestClient) -> None:
 
 def test_page_supports_dark_mode(client: TestClient) -> None:
     assert '<meta name="color-scheme" content="dark">' in client.get("/").text
+
+
+def test_map_page(client: TestClient) -> None:
+    response = client.get("/map")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    page = response.text
+    assert "<title>Map" in page
+    assert 'type="range"' in page  # year slider
+    assert "/map/events" in page
+    assert "OpenStreetMap" in page
+    assert "Wikidata" in page
+    assert "innerHTML" not in page
+
+
+def test_pages_share_one_stylesheet_and_link_to_each_other(client: TestClient) -> None:
+    home, map_page = client.get("/").text, client.get("/map").text
+
+    for page in (home, map_page):
+        assert '<link rel="stylesheet" href="/static/site.css">' in page
+    assert 'href="/map"' in home
+    assert 'href="/"' in map_page
+    assert client.get("/static/site.css").status_code == 200
+
+
+def test_form_controls_are_big_enough_for_phones(client: TestClient) -> None:
+    css = client.get("/static/site.css").text
+
+    # iOS Safari zooms into any field set below 16px when it gets focus.
+    # Apple's minimum tap target is 44 by 44 points.
+    touch = re.search(r"@media \(pointer: coarse\) \{(.*?)\n\}", css, re.S)
+    assert touch
+    assert "font-size: max(16px, 1em)" in touch.group(1)
+    assert "min-height: 44px" in touch.group(1)
