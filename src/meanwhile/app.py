@@ -14,6 +14,7 @@ WIKIDATA_ID = r"^Q[1-9][0-9]*$"
 Region = Literal[
     "Africa", "Antarctica", "Asia", "Europe", "North America", "Oceania", "South America"
 ]
+NO_NUL = r"^[^\x00]*$"  # PostgreSQL text can't hold NUL; reject it as a 422, not a 500
 YEAR_HELP = "Astronomical year: 0 is 1 BCE, -215 is 216 BCE."
 
 
@@ -49,14 +50,17 @@ def health() -> dict[str, str]:
 def search_events(
     conn: Conn,
     q: Annotated[
-        str | None, Query(min_length=1, max_length=200, description="Text in the event's name.")
+        str | None,
+        Query(
+            min_length=1, max_length=200, pattern=NO_NUL, description="Text in the event's name."
+        ),
     ] = None,
     from_year: Annotated[int | None, Query(description=YEAR_HELP)] = None,
     to_year: Annotated[int | None, Query(description=YEAR_HELP)] = None,
     region: Region | None = None,
-    country: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+    country: Annotated[str | None, Query(min_length=1, max_length=200, pattern=NO_NUL)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=2**31 - 1)] = 0,
 ) -> SearchResults:
     """Events matching all given filters, most notable first.
 

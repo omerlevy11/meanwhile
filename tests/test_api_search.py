@@ -1,11 +1,13 @@
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from meanwhile.app import Region
+from meanwhile.importer import REGIONS
 from tests.factories import JULIAN, api_client, record
 
 RECORDS = [
@@ -150,7 +152,14 @@ def test_pagination(client: TestClient) -> None:
         {"q": ""},
         {"q": "x" * 201},
         {"from_year": "216 BCE"},
+        {"q": "a\x00b"},
+        {"country": "\x00"},
+        {"offset": 10**20},
     ],
 )
 def test_invalid_parameters_are_rejected(client: TestClient, params: dict[str, Any]) -> None:
     assert client.get("/events", params=params).status_code == 422
+
+
+def test_region_choices_match_the_imported_regions() -> None:
+    assert get_args(Region) == REGIONS
