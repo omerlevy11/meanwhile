@@ -2,11 +2,11 @@ import os
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path as FilePath
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg_pool import ConnectionPool
 
@@ -18,6 +18,7 @@ from meanwhile.schemas import (
     RegionEvents,
     SearchResults,
     event_from_row,
+    map_feature,
 )
 
 WIKIDATA_ID = r"^Q[1-9][0-9]*$"
@@ -147,3 +148,50 @@ def get_meanwhile(
         period=period,
         regions=[RegionEvents(region=r, events=events) for r, events in grouped.items()],
     )
+
+
+class GeoJSONResponse(JSONResponse):
+    media_type = "application/geo+json"
+
+
+@app.get("/map/events", response_class=GeoJSONResponse)
+def map_events(
+    conn: Conn,
+    west: Annotated[float, Query(ge=-180, le=180)],
+    south: Annotated[float, Query(ge=-90, le=90)],
+    east: Annotated[
+        float,
+        Query(
+            ge=-180,
+            le=180,
+            description="May be less than west: the area then crosses the antimeridian.",
+        ),
+    ],
+    north: Annotated[float, Query(ge=-90, le=90)],
+    from_year: Annotated[int, Query(description=YEAR_HELP)],
+    to_year: Annotated[int, Query(description=YEAR_HELP)],
+    limit: Annotated[int, Query(ge=1, le=2000)] = 500,
+) -> dict[str, Any]:
+    """Events with a known location in a map area and year range, as GeoJSON.
+
+    The most notable come first; `truncated` says whether more matched than `limit`.
+    """
+    if south > north:
+        raise HTTPException(status_code=422, detail="south must not be north of north")
+    if from_year > to_year:
+        raise HTTPException(status_code=422, detail="from_year must not be after to_year")
+    rows = queries.map_events(
+        conn,
+        west=west,
+        south=south,
+        east=east,
+        north=north,
+        from_year=from_year,
+        to_year=to_year,
+        limit=limit + 1,
+    )
+    return {
+        "type": "FeatureCollection",
+        "truncated": len(rows) > limit,
+        "features": [map_feature(row) for row in rows[:limit]],
+    }

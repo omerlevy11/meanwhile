@@ -125,3 +125,52 @@ def meanwhile(
             },
         )
         return cursor.fetchall()
+
+
+# Points inside one or two boxes (two when the area crosses the antimeridian) whose
+# possible years overlap the range, most notable first. Boxes are compared in plain
+# longitude/latitude (geometry), so their edges follow the map's straight lines;
+# migration 004 indexes location::geometry for this.
+_MAP_EVENTS = f"""
+SELECT {EVENT_COLUMNS}
+FROM events
+WHERE (location::geometry && ST_MakeEnvelope(%(west)s, %(south)s, %(east)s, %(north)s, 4326)
+       OR location::geometry && ST_MakeEnvelope(%(west2)s, %(south)s, %(east2)s, %(north)s, 4326))
+  AND earliest_year <= %(to_year)s
+  AND latest_year >= %(from_year)s
+ORDER BY sitelinks DESC, wikidata_id
+LIMIT %(limit)s
+"""
+
+
+def map_events(
+    conn: psycopg.Connection,
+    *,
+    west: float,
+    south: float,
+    east: float,
+    north: float,
+    from_year: int,
+    to_year: int,
+    limit: int,
+) -> list[dict[str, Any]]:
+    # Across the antimeridian, split into west..180 and -180..east; otherwise the
+    # second box repeats the first.
+    crosses = west > east
+    boxes = (west, 180.0, -180.0, east) if crosses else (west, east, west, east)
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(
+            _MAP_EVENTS,
+            {
+                "west": boxes[0],
+                "east": boxes[1],
+                "west2": boxes[2],
+                "east2": boxes[3],
+                "south": south,
+                "north": north,
+                "from_year": from_year,
+                "to_year": to_year,
+                "limit": limit,
+            },
+        )
+        return cursor.fetchall()

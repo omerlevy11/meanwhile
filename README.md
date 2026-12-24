@@ -66,6 +66,12 @@ response also carries a readable `display` date.
   - An event that already spans many regions has few regions left to compare with, and
     the result can be empty: Gaugamela (Africa, Asia, Europe) gets no groups.
 
+- `GET /map/events?west=&south=&east=&north=&from_year=&to_year=&limit=500`: events
+  with a known location inside a map area and year range, as GeoJSON
+  (`application/geo+json`), most notable first. `east` may be less than `west` for an
+  area that crosses the antimeridian. `truncated` is true when more matched than
+  `limit` (1 to 2,000). Events with no known location are never on the map.
+
 ```sh
 curl 'localhost:8000/events?q=siege&from_year=-499&to_year=-400&limit=3'
 ```
@@ -86,6 +92,17 @@ For common filters (a busy period, `Europe`, `Japan`) the planner walks the rank
 index and filters as it goes, which is faster than either filter index. `regions` has no
 index: the rarest region takes 1.6 ms without one, so it isn't worth the upkeep yet.
 `wikidata_id` lookups use the unique constraint's index (0.06 ms).
+
+`GET /map/events` uses a GiST index on `location::geometry` (`migrations/004`). Its box
+test compares plain longitude and latitude, so box edges follow the map's straight lines.
+Times are for whole queries, limit 500:
+
+| Area and years | Without | With | Plan with the index |
+|---|---|---|---|
+| Paris area, all years (112 rows) | 3.4 ms | 0.9 ms | GiST bitmap scan |
+| Across the Pacific, 1800 to 1900 | 1.2 ms | 0.6 ms | GiST on both boxes, plus the period index |
+| Whole world, all years | 13.7 ms | 1.1 ms | walks the ranking index, stops at 501 |
+| Europe, 1700 to 1900 | 3.1 ms | 3.8 ms | walks the ranking index; the period index alone was slightly faster |
 
 Meanwhile needs no new index. It reads the events overlapping the period through the
 period index, then ranks them per region with a window function. Without the period
