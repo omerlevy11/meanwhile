@@ -95,6 +95,7 @@ let timer = null;
 // since redrawing would close it; the reload happens once the popup closes.
 let popupOpen = false;
 let moved = false;
+let loading = false; // a fetch is pending or in flight
 
 function el(tag, text, attrs = {}) {
   const node = document.createElement(tag);
@@ -154,10 +155,14 @@ async function load() {
     if (!response.ok) throw new Error();
     body = await response.json();
   } catch {
-    if (mine === request) $("status").textContent = "Could not load events. Try again.";
+    if (mine === request) {
+      loading = false;
+      $("status").textContent = "Could not load events. Try again.";
+    }
     return;
   }
   if (mine !== request) return;
+  loading = false;
   layer.clearLayers();
   // Features come most notable first; draw the rest underneath and the top ones larger.
   body.features.slice().reverse().forEach((feature, reversedIndex) => {
@@ -190,6 +195,7 @@ async function load() {
 
 function loadSoon() {
   showLabel();
+  loading = true;
   clearTimeout(timer);
   timer = setTimeout(load, 200);
 }
@@ -206,12 +212,23 @@ $("span").addEventListener("change", loadSoon);
 $("earlier").addEventListener("click", () => step(-1));
 $("later").addEventListener("click", () => step(1));
 map.on("moveend", () => { if (popupOpen) moved = true; else loadSoon(); });
-map.on("popupopen", () => { popupOpen = true; moved = false; });
+map.on("popupopen", () => {
+  popupOpen = true;
+  // A load still pending would redraw and close this popup: hold it until the popup closes.
+  moved = loading;
+  if (loading) {
+    clearTimeout(timer);
+    request++;
+    loading = false;
+    $("status").textContent = "";
+  }
+});
 map.on("popupclose", () => {
   popupOpen = false;
   if (moved) loadSoon();
 });
 showLabel();
+loading = true;
 load();
 </script>
 </body>
