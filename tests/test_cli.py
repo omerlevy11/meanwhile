@@ -26,6 +26,7 @@ def test_migrate_command_applies_and_commits(monkeypatch: pytest.MonkeyPatch) ->
             "001_create_events.sql",
             "002_event_places_and_notability.sql",
             "003_search_indexes.sql",
+            "004_map_index.sql",
         ]
     finally:
         reset()

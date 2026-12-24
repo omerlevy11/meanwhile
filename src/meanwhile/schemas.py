@@ -131,3 +131,22 @@ def event_from_row(row: dict[str, Any]) -> Event:
             wikipedia_url=row["wikipedia_url"],
         ),
     )
+
+
+def map_feature(row: dict[str, Any]) -> dict[str, Any]:
+    """A GeoJSON point feature with just what a map marker needs."""
+    event = event_from_row(row)
+    if event.location is None:
+        raise ValueError(f"event {event.id} has no location")
+    return {
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [event.location.lon, event.location.lat]},
+        "properties": {
+            "id": event.id,
+            "label": event.label,
+            "event_type": event.event_type,
+            "date": event.date.display,
+            "earliest_year": event.date.earliest_year,
+            "latest_year": event.date.latest_year,
+        },
+    }

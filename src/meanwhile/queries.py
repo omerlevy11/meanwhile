@@ -125,3 +125,69 @@ def meanwhile(
             },
         )
         return cursor.fetchall()
+
+
+# Points inside one or two boxes (two when the area crosses the antimeridian) whose
+# possible years overlap the range, most notable first. Boxes are compared in plain
+# longitude/latitude (geometry), so their edges follow the map's straight lines;
+# migration 004 indexes location::geometry for this.
+_MAP_EVENTS = f"""
+SELECT {EVENT_COLUMNS}
+FROM events
+WHERE (location::geometry && ST_MakeEnvelope(%(west)s, %(south)s, %(east)s, %(north)s, 4326)
+       OR location::geometry && ST_MakeEnvelope(%(west2)s, %(south)s, %(east2)s, %(north)s, 4326))
+  AND earliest_year <= %(to_year)s
+  AND latest_year >= %(from_year)s
+ORDER BY sitelinks DESC, wikidata_id
+LIMIT %(limit)s
+"""
+
+
+def _wrap(lon: float) -> float:
+    """Longitude in [-180, 180]; 180 stays 180 so a box can end at the antimeridian."""
+    return lon if -180 <= lon <= 180 else (lon + 180) % 360 - 180
+
+
+def _longitude_boxes(west: float, east: float) -> tuple[float, float, float, float]:
+    """West/east of up to two boxes covering west..east, for map bounds that may wrap.
+
+    A span of 360 degrees or more is the whole world. Otherwise both edges are wrapped
+    into range; if west then lies east of east, the area crosses the antimeridian and is
+    split into west..180 and -180..east. A single box is repeated.
+    """
+    if east - west >= 360:
+        return (-180.0, 180.0, -180.0, 180.0)
+    west, east = _wrap(west), _wrap(east)
+    if west > east:
+        return (west, 180.0, -180.0, east)
+    return (west, east, west, east)
+
+
+def map_events(
+    conn: psycopg.Connection,
+    *,
+    west: float,
+    south: float,
+    east: float,
+    north: float,
+    from_year: int,
+    to_year: int,
+    limit: int,
+) -> list[dict[str, Any]]:
+    boxes = _longitude_boxes(west, east)
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(
+            _MAP_EVENTS,
+            {
+                "west": boxes[0],
+                "east": boxes[1],
+                "west2": boxes[2],
+                "east2": boxes[3],
+                "south": south,
+                "north": north,
+                "from_year": from_year,
+                "to_year": to_year,
+                "limit": limit,
+            },
+        )
+        return cursor.fetchall()

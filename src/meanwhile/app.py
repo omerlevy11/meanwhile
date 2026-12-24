@@ -2,11 +2,11 @@ import os
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path as FilePath
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg_pool import ConnectionPool
 
@@ -18,6 +18,7 @@ from meanwhile.schemas import (
     RegionEvents,
     SearchResults,
     event_from_row,
+    map_feature,
 )
 
 WIKIDATA_ID = r"^Q[1-9][0-9]*$"
@@ -25,6 +26,10 @@ Region = Literal[
     "Africa", "Antarctica", "Asia", "Europe", "North America", "Oceania", "South America"
 ]
 NO_NUL = r"^[^\x00]*$"  # PostgreSQL text can't hold NUL; reject it as a 422, not a 500
+LON_HELP = (
+    "Longitude. Values beyond ±180 wrap, so a map's raw bounds can be sent; "
+    "if east is less than west after wrapping, the area crosses the antimeridian."
+)
 YEAR_HELP = "Astronomical year: 0 is 1 BCE, -215 is 216 BCE."
 
 
@@ -147,3 +152,43 @@ def get_meanwhile(
         period=period,
         regions=[RegionEvents(region=r, events=events) for r, events in grouped.items()],
     )
+
+
+class GeoJSONResponse(JSONResponse):
+    media_type = "application/geo+json"
+
+
+@app.get("/map/events", response_class=GeoJSONResponse)
+def map_events(
+    conn: Conn,
+    west: Annotated[float, Query(ge=-1e6, le=1e6, description=LON_HELP)],
+    south: Annotated[float, Query(ge=-90, le=90)],
+    east: Annotated[float, Query(ge=-1e6, le=1e6, description=LON_HELP)],
+    north: Annotated[float, Query(ge=-90, le=90)],
+    from_year: Annotated[int, Query(description=YEAR_HELP)],
+    to_year: Annotated[int, Query(description=YEAR_HELP)],
+    limit: Annotated[int, Query(ge=1, le=2000)] = 500,
+) -> dict[str, Any]:
+    """Events with a known location in a map area and year range, as GeoJSON.
+
+    The most notable come first; `truncated` says whether more matched than `limit`.
+    """
+    if south > north:
+        raise HTTPException(status_code=422, detail="south must not be greater than north")
+    if from_year > to_year:
+        raise HTTPException(status_code=422, detail="from_year must not be after to_year")
+    rows = queries.map_events(
+        conn,
+        west=west,
+        south=south,
+        east=east,
+        north=north,
+        from_year=from_year,
+        to_year=to_year,
+        limit=limit + 1,
+    )
+    return {
+        "type": "FeatureCollection",
+        "truncated": len(rows) > limit,
+        "features": [map_feature(row) for row in rows[:limit]],
+    }
