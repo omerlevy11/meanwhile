@@ -44,7 +44,7 @@ def test_bce_day_precision_record_maps_to_row() -> None:
 
     assert row is not None
     assert row["wikidata_id"] == "Q179591"
-    assert (row["start_year"], row["start_month"], row["start_day"]) == (-215, 7, 29)
+    assert (row["start_year"], row["start_month"], row["start_day"]) == (-215, 8, 2)
     assert row["start_precision"] == "day"
     assert row["calendar"] == "julian"
     assert (row["earliest_year"], row["latest_year"]) == (-215, -215)

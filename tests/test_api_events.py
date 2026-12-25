@@ -26,7 +26,7 @@ def client(conn: psycopg.Connection, tmp_path: Path) -> Iterator[TestClient]:
             qid="Q2",
             label="Augustan era",
             start={"time": "-0029-01-01T00:00:00Z", "precision": 9, "calendar": JULIAN},
-            end={"time": "0014-08-19T00:00:00Z", "precision": 11, "calendar": JULIAN},
+            end={"time": "0014-08-17T00:00:00Z", "precision": 11, "calendar": JULIAN},
         ),
         record(
             qid="Q3",
@@ -55,8 +55,8 @@ def test_get_event_returns_dates_place_and_source(client: TestClient) -> None:
         "description": "battle of the Second Punic War",
         "event_type": "battle",
         "date": {
-            "display": "29 July 216 BCE",
-            "start": {"year": -215, "month": 7, "day": 29, "precision": "day"},
+            "display": "2 August 216 BCE",
+            "start": {"year": -215, "month": 8, "day": 2, "precision": "day"},
             "end": None,
             "calendar": "julian",
             "earliest_year": -215,

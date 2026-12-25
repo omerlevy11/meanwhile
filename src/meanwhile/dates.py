@@ -1,5 +1,5 @@
 """Historical dates as Wikidata describes them: astronomical year, optional
-month and day, a precision, and the calendar the date was entered in.
+month and day, a precision, and the calendar it is expressed in.
 
 Years are astronomical, as the Wikidata Query Service returns them: year 0 is
 1 BCE and -215 is 216 BCE. Parts finer than the precision are unknown and kept
@@ -46,6 +46,23 @@ def _period(year: int, precision: Precision) -> tuple[bool, int]:
     return (bce, -(-historical // size))  # ceiling: 1801..1900 -> 19
 
 
+_FIRST_GREGORIAN_DAY = (1582, 10, 15)
+
+
+def _gregorian_to_julian(year: int, month: int, day: int) -> tuple[int, int, int]:
+    """The same day in the Julian calendar, by way of its Julian day number."""
+    # Years that start in March put the leap day last; the arithmetic works for BCE years too.
+    shift = (14 - month) // 12
+    y, m = year + 4800 - shift, month + 12 * shift - 3
+    number = day + (153 * m + 2) // 5 + 365 * y + y // 4 - y // 100 + y // 400 - 32045
+
+    c = number + 32082
+    d = (4 * c + 3) // 1461
+    e = c - 1461 * d // 4
+    m = (5 * e + 2) // 153
+    return (d - 4800 + m // 10, m + 3 - 12 * (m // 10), e - (153 * m + 2) // 5 + 1)
+
+
 _TIME_PATTERN = re.compile(r"^([+-]?)(\d{1,16})-(\d{2})-(\d{2})T")
 
 
@@ -78,7 +95,13 @@ class HistoricalDate:
 
 
 def parse_wikidata_time(value: str, precision: int, calendar_model: str | None) -> HistoricalDate:
-    """Parse a time value, precision code and calendar model URI from Wikidata."""
+    """Parse a time value, precision code and calendar model URI from Wikidata.
+
+    The query service converts full dates to the Gregorian calendar, but not those with only a
+    month or a year. Julian days are converted back, so Hastings is on 14 October 1066 and not
+    the 20th. From 15 October 1582, when the Gregorian calendar began, days stay Gregorian, so
+    all modern events share one calendar.
+    """
     try:
         parsed_precision = Precision(precision)
     except ValueError:
@@ -102,12 +125,19 @@ def parse_wikidata_time(value: str, precision: int, calendar_model: str | None) 
     if parsed_precision < Precision.DAY or month is None:
         day = None
 
+    calendar = _CALENDARS.get(calendar_model or "", Calendar.UNKNOWN)
+    if calendar is Calendar.JULIAN and month is not None and day is not None:
+        if (year, month, day) >= _FIRST_GREGORIAN_DAY:
+            calendar = Calendar.GREGORIAN
+        else:
+            year, month, day = _gregorian_to_julian(year, month, day)
+
     return HistoricalDate(
         year=year,
         month=month,
         day=day,
         precision=parsed_precision,
-        calendar=_CALENDARS.get(calendar_model or "", Calendar.UNKNOWN),
+        calendar=calendar,
     )
 
 

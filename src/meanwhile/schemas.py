@@ -16,7 +16,7 @@ class DatePart(BaseModel):
 
 class EventDate(BaseModel):
     display: str = Field(
-        description="Readable date in the source's calendar (see `calendar`), "
+        description="Readable date, Julian or Gregorian (see `calendar`), "
         "never more precise than the source."
     )
     start: DatePart
