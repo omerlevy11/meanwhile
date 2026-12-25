@@ -55,6 +55,12 @@ def test_suggestions_say_which_person_matched(client: TestClient) -> None:
     assert "events or people" in page
 
 
+def test_connected_events_come_between_the_event_and_its_meanwhile(client: TestClient) -> None:
+    page = client.get("/").text
+    assert page.index('id="event"') < page.index('id="connections"') < page.index('id="regions"')
+    assert "/connections" in page
+
+
 def test_page_never_injects_data_as_html(client: TestClient) -> None:
     # Labels come from Wikidata; the page must only ever set them as text.
     assert "innerHTML" not in client.get("/").text

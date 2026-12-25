@@ -16,7 +16,7 @@ class DatePart(BaseModel):
 
 class EventDate(BaseModel):
     display: str = Field(
-        description="Readable date in the source's calendar (see `calendar`), "
+        description="Readable date, Julian or Gregorian (see `calendar`), "
         "never more precise than the source."
     )
     start: DatePart
@@ -90,6 +90,30 @@ class Meanwhile(BaseModel):
         "alphabetically. An event across three or more regions with no single location is "
         "compared with every region. Events with no known region are not included."
     )
+
+
+class Neighbors(BaseModel):
+    within: Event
+    before: list[Event]
+    after: list[Event]
+
+
+class Connections(BaseModel):
+    """How an event is connected to others, as Wikidata states it. Lists are in order of time."""
+
+    part_of: list[Event] = Field(
+        description="What the event belongs to, the shortest first: a campaign, then its war."
+    )
+    causes: list[Event]
+    results: list[Event]
+    before: list[Event] = Field(description="Events Wikidata names as coming just before.")
+    after: list[Event] = Field(description="Events Wikidata names as coming just after.")
+    neighbors: Neighbors | None = Field(
+        description="The closest events in time that belong to the same event, by their dates. "
+        "Null when there are none, or when the event's day, month or year isn't known."
+    )
+    parts: list[Event] = Field(description="The most notable events that belong to this one.")
+    parts_total: int
 
 
 def _historical(row: dict[str, Any], prefix: str) -> HistoricalDate | None:

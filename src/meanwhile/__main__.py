@@ -8,9 +8,10 @@ from pathlib import Path
 
 import psycopg
 
+from meanwhile.connections import fetch_connections, write_connections
 from meanwhile.db import migrate
 from meanwhile.fetch import EVENT_TYPES, fetch_aliases, fetch_all, write_snapshot
-from meanwhile.importer import import_people, import_snapshot
+from meanwhile.importer import import_connections, import_people, import_snapshot
 from meanwhile.people import fetch_people, write_people
 
 
@@ -20,6 +21,11 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("migrate", help="apply pending database migrations")
     fetch = commands.add_parser("fetch", help="download events from Wikidata into a snapshot")
     fetch.add_argument("output", type=Path, help="JSONL file to write, e.g. data/events.jsonl")
+    connect = commands.add_parser(
+        "fetch-connections", help="find how the events of a snapshot are connected, from Wikidata"
+    )
+    connect.add_argument("events", type=Path, help="JSONL file to read, e.g. data/events.jsonl")
+    connect.add_argument("output", type=Path, help="JSONL file to write: data/connections.jsonl")
     leaders = commands.add_parser(
         "fetch-people", help="find who led in each event of a snapshot, from Wikipedia and Wikidata"
     )
@@ -30,6 +36,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     load.add_argument("snapshot", type=Path, help="JSONL file to load, e.g. data/events.jsonl")
     load.add_argument("--people", type=Path, help="also load who led in them: data/people.jsonl")
+    load.add_argument(
+        "--connections", type=Path, help="also load how they are connected: data/connections.jsonl"
+    )
     args = parser.parse_args(argv)
 
     if args.command == "migrate":
@@ -42,6 +51,11 @@ def main(argv: list[str] | None = None) -> int:
         fetch_aliases(records)
         write_snapshot(records, args.output)
         print(f"wrote {len(records)} events to {args.output}")
+    elif args.command == "fetch-connections":
+        with args.events.open(encoding="utf-8") as handle:
+            connections = fetch_connections(json.loads(line) for line in handle if line.strip())
+        write_connections(connections, args.output)
+        print(f"wrote {len(connections)} connections to {args.output}")
     elif args.command == "fetch-people":
         with args.events.open(encoding="utf-8") as handle:
             people = fetch_people(json.loads(line) for line in handle if line.strip())
@@ -53,10 +67,13 @@ def main(argv: list[str] | None = None) -> int:
             conn.commit()  # a migration's table locks must not block readers during the import
             result = import_snapshot(conn, args.snapshot)
             loaded = import_people(conn, args.people) if args.people else None
+            connected = import_connections(conn, args.connections) if args.connections else None
             conn.commit()
         print(f"imported {result.imported} events, skipped {result.skipped} undatable")
         if loaded is not None:
             print(f"imported {loaded} people")
+        if connected is not None:
+            print(f"imported {connected} connections")
     return 0
 
 
