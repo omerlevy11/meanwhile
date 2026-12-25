@@ -7,8 +7,8 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from meanwhile.importer import import_connections
-from tests.factories import api_client, record
+from meanwhile.importer import import_causes, import_connections
+from tests.factories import api_client, record, write_jsonl
 
 
 def event(qid: str, start: str, end: str | None = None, **extra: Any) -> dict[str, Any]:
@@ -155,3 +155,50 @@ def test_import_names_the_malformed_line(conn: psycopg.Connection, tmp_path: Pat
     path.write_text('\n{"kind": "cause"}\n', encoding="utf-8")
     with pytest.raises(ValueError, match="line 2"):
         import_connections(conn, path)
+
+
+QUOTE = {
+    "cause": "Q10",
+    "effect": "Q3",
+    "article": "Event Q3",
+    "quote": "The march led to the battle.",
+}
+
+
+def test_a_cause_carries_the_sentence_that_states_it(
+    client: TestClient, conn: psycopg.Connection, tmp_path: Path
+) -> None:
+    stated = [QUOTE, QUOTE | {"cause": "Q3", "effect": "Q8", "article": "Was it? A/B"}]
+    assert import_causes(conn, write_jsonl(tmp_path / "causes.jsonl", stated)) == 2
+
+    body = connections(client, "Q3")
+    assert ids(body["causes"]) == ["Q10"]  # Wikidata has this one too
+    assert body["causes"][0]["quote"] == {
+        "text": "The march led to the battle.",
+        "article": "Event Q3",
+        "url": "https://en.wikipedia.org/wiki/Event_Q3",
+    }
+    assert {event["id"]: event["quote"] and event["quote"]["url"] for event in body["results"]} == {
+        "Q8": "https://en.wikipedia.org/wiki/Was_it%3F_A/B",
+        "Q11": None,  # only on Wikidata
+    }
+    assert ids(connections(client, "Q8")["causes"]) == ["Q3"]
+
+
+def test_a_stated_cause_is_not_also_listed_as_before(
+    client: TestClient, conn: psycopg.Connection, tmp_path: Path
+) -> None:
+    stated = [QUOTE | {"cause": "Q12"}, QUOTE | {"cause": "Q999"}]
+    assert import_causes(conn, write_jsonl(tmp_path / "causes.jsonl", stated)) == 1
+
+    body = connections(client, "Q3")
+    assert ids(body["causes"]) == ["Q12", "Q10"]
+    assert body["before"] == []
+
+
+def test_import_of_causes_names_the_malformed_line(
+    conn: psycopg.Connection, tmp_path: Path
+) -> None:
+    path = write_jsonl(tmp_path / "causes.jsonl", [{"cause": "Q1", "effect": "Q2"}])
+    with pytest.raises(ValueError, match="line 1"):
+        import_causes(conn, path)

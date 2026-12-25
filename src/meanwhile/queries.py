@@ -375,13 +375,15 @@ def meanwhile(
 _IN_TIME_ORDER = "earliest_year, start_month NULLS FIRST, start_day NULLS FIRST, wikidata_id"
 
 _LINKED_EVENTS = f"""
-SELECT link, {EVENT_COLUMNS}
+SELECT link, quote, quote_article, {EVENT_COLUMNS}
 FROM (
-    SELECT CASE kind WHEN 'cause' THEN 'causes' ELSE 'before' END AS link, from_event AS other
+    SELECT CASE kind WHEN 'cause' THEN 'causes' ELSE 'before' END AS link, from_event AS other,
+           quote, quote_article
     FROM event_connections
     WHERE to_event = %(wikidata_id)s AND kind IN ('cause', 'precedes')
     UNION ALL
-    SELECT CASE kind WHEN 'cause' THEN 'results' ELSE 'after' END, to_event
+    SELECT CASE kind WHEN 'cause' THEN 'results' ELSE 'after' END, to_event,
+           quote, quote_article
     FROM event_connections
     WHERE from_event = %(wikidata_id)s AND kind IN ('cause', 'precedes')
 ) AS links

@@ -1,5 +1,6 @@
 """API response models and the mapping from database rows to them."""
 
+import urllib.parse
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -92,6 +93,19 @@ class Meanwhile(BaseModel):
     )
 
 
+class Quote(BaseModel):
+    text: str
+    article: str
+    url: str
+
+
+class StatedEvent(Event):
+    quote: Quote | None = Field(
+        description="The sentence of English Wikipedia (CC BY-SA 4.0) that says so, or null when "
+        "only Wikidata does."
+    )
+
+
 class Neighbors(BaseModel):
     within: Event
     before: list[Event]
@@ -104,8 +118,8 @@ class Connections(BaseModel):
     part_of: list[Event] = Field(
         description="What the event belongs to, the shortest first: a campaign, then its war."
     )
-    causes: list[Event]
-    results: list[Event]
+    causes: list[StatedEvent]
+    results: list[StatedEvent]
     before: list[Event] = Field(description="Events Wikidata names as coming just before.")
     after: list[Event] = Field(description="Events Wikidata names as coming just after.")
     neighbors: Neighbors | None = Field(
@@ -175,6 +189,16 @@ def event_from_row(row: dict[str, Any]) -> Event:
 
 def found_event_from_row(row: dict[str, Any]) -> FoundEvent:
     return FoundEvent(**dict(event_from_row(row)), matched_people=row["matched_people"])
+
+
+def stated_event_from_row(row: dict[str, Any]) -> StatedEvent:
+    quote = None
+    if row["quote"] is not None:
+        title = row["quote_article"]
+        path = urllib.parse.quote(title.replace(" ", "_"))
+        url = f"https://en.wikipedia.org/wiki/{path}"
+        quote = Quote(text=row["quote"], article=title, url=url)
+    return StatedEvent(**event_from_row(row).model_dump(), quote=quote)
 
 
 def map_feature(row: dict[str, Any]) -> dict[str, Any]:

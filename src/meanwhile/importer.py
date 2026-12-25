@@ -220,3 +220,37 @@ def import_connections(conn: psycopg.Connection, path: Path) -> int:
             connections,
         )
         return max(cursor.rowcount, 0)
+
+
+def import_causes(conn: psycopg.Connection, path: Path) -> int:
+    """Add the causes that Wikipedia states, each with its sentence, to the connections.
+
+    Runs in the caller's transaction. Import the connections first: that clears old causes.
+    """
+    causes = []
+    with path.open(encoding="utf-8") as handle:
+        for number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+                causes.append({key: record[key] for key in ("cause", "effect", "quote", "article")})
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(f"{path}: line {number}: malformed record: {error!r}") from error
+    with conn.cursor() as cursor:
+        # A cause says more than "came before".
+        cursor.executemany(
+            "DELETE FROM event_connections"
+            " WHERE kind = 'precedes' AND from_event = %(cause)s AND to_event = %(effect)s",
+            causes,
+        )
+        cursor.executemany(
+            "INSERT INTO event_connections (kind, from_event, to_event, quote, quote_article)"
+            " SELECT 'cause', a.wikidata_id, b.wikidata_id, %(quote)s, %(article)s"
+            " FROM events AS a, events AS b"
+            " WHERE a.wikidata_id = %(cause)s AND b.wikidata_id = %(effect)s"
+            " ON CONFLICT (from_event, kind, to_event) DO UPDATE"
+            " SET quote = EXCLUDED.quote, quote_article = EXCLUDED.quote_article",
+            causes,
+        )
+        return max(cursor.rowcount, 0)
