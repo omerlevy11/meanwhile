@@ -115,9 +115,13 @@ def test_matches_at_the_start_of_a_word_come_first(
         assert ids(client, q="acre") == ["Q3", "Q2", "Q1"]
 
 
-@pytest.mark.parametrize("text", ["(", "[a", "*", "a+", "（", "＼", "％"])
+@pytest.mark.parametrize("text", ["(", "[a", "*", "a+", "（", "＼"])
 def test_text_with_pattern_characters_is_harmless(client: TestClient, text: str) -> None:
     assert ids(client, q=text) == []
+
+
+def test_wildcards_stay_literal_after_normalizing(client: TestClient) -> None:
+    assert ids(client, q="％") == ["Q4"]  # a fullwidth percent sign, normalized to "%"
 
 
 def test_period_returns_events_overlapping_it(client: TestClient) -> None:
