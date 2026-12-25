@@ -9,6 +9,7 @@ import pytest
 from meanwhile.fetch import (
     EVENT_TYPES,
     FAMOUS_EVENTS,
+    SKIPPED_ITEMS,
     EventType,
     build_query,
     fetch_aliases,
@@ -432,3 +433,21 @@ def test_world_wars_get_the_countries_their_battles_were_in() -> None:
         ["Poland"],
         ["Italy"],
     ]
+
+
+def test_narrower_types_of_treaty_are_dated_by_their_signing() -> None:
+    # The Treaty of Trianon is a "peace treaty". A treaty's start and end say when it was in force.
+    [treaties] = [t for t in EVENT_TYPES if t.qid == "Q131569" and t.subclasses]
+
+    assert treaties.name == "treaty"
+    assert treaties.min_sitelinks == 20
+    assert not treaties.lasting
+
+
+def test_items_with_misleading_dates_are_skipped() -> None:
+    qid = next(iter(SKIPPED_ITEMS))
+    rows = [CANNAE_ROWS[0], {**CANNAE_ROWS[0], "e": entity(qid)}]
+
+    records = fetch_all([EventType("battle", "Q178561", 1)], run_query=lambda _: rows, page_size=1)
+
+    assert [record["qid"] for record in records] == ["Q179591"]

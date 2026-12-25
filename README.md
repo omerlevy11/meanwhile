@@ -16,7 +16,7 @@ from the linked Wikipedia articles). Ask
 for `/?event=Q48314` and both show up next to Waterloo, with South American
 independence battles (Maipú, Boyacá, Ayacucho) and the Black War in Tasmania.
 
-The data is 13,078 events from [Wikidata](https://www.wikidata.org/): wars, battles, sieges,
+The data is 13,311 events from [Wikidata](https://www.wikidata.org/): wars, battles, sieges,
 treaties, revolutions, earthquakes, eruptions, epidemics and more, from prehistory to today. Dates are
 never shown more precisely than the source gives them, and unknown names, dates and
 places are shown as unknown.
@@ -36,7 +36,7 @@ Real results from the full import (`GET /events/{id}/meanwhile`, 10 years either
 
 **1883 eruption of Krakatoa** (Asia), [`/?event=Q8094772`](https://meanwhile-lovat.vercel.app/?event=Q8094772)
 - Africa: First Boer War (1880 to 1881), Anglo-Zulu War (1879), Mahdist War (1881 to 1899)
-- Europe: Berlin Conference (1884 to 1885), Berne Convention for the Protection of Literary and Artistic Works (9 September 1886), Serbo-Bulgarian War (1885)
+- Europe: Berlin Conference (1884 to 1885), Berne Convention for the Protection of Literary and Artistic Works (9 September 1886), Treaty of San Stefano (3 March 1878)
 - North America: Haymarket affair (4 May 1886), Wounded Knee Massacre (29 December 1890), Battle of the Little Bighorn (25 June 1876)
 - Oceania: 1886 eruption of Mount Tarawera (10 June 1886), 1888 North Canterbury earthquake (1 September 1888), 1881 Castle Hill earthquake (5 December 1881)
 - South America: War of the Pacific (1879 to 1884), Conquest of the Desert (1884), War of Canudos (1893 to 1897)
@@ -151,7 +151,7 @@ response also carries a readable `display` date.
     Russia and Turkey count as both Europe and Asia. Sharing no region keeps Borodino
     out of Waterloo's "Asia", but also drops Manzikert (Anatolia) from Hastings'.
   - An event listed under several other regions can appear in each.
-  - 1,125 events have no region (436 of them do have coordinates) and are left out,
+  - 1,160 events have no region (436 of them do have coordinates) and are left out,
     because we can't say where they happened.
   - An event in three or more regions with no single map location, such as World War II,
     has hardly any "elsewhere" left, so it is compared with every region, its own included.
@@ -163,10 +163,10 @@ response also carries a readable `display` date.
   - `part_of`: what it belongs to, the shortest first (Waterloo: the Hundred Days, then the
     Napoleonic Wars). `parts`: the `parts` (1 to 1,000) most notable events that belong directly
     to it, in order of time, out of `parts_total`.
-  - `causes`, `results`: as Wikidata states them (about 120 for all events), and as Wikipedia does
+  - `causes`, `results`: as Wikidata states them (about 170 for all events), and as Wikipedia does
     (`data/causes.jsonl`). Those from Wikipedia have a `quote`: the sentence (`text`), the `article`
     and its `url`; for the others it is null. An empty list doesn't mean there were none.
-  - `before`, `after`: as Wikidata states them, about 170 for all events.
+  - `before`, `after`: as Wikidata states them, about 190 for all events.
   - `neighbors`: the two closest events on each side, by start date, that belong to the same
     event (`within`). Only events whose dates put them clearly before or after count.
   - Events with no English name are left out.
@@ -257,13 +257,14 @@ the `article` and the `quote`.
 The fetch of the events first takes the most-linked items of eleven exact event types (battles, treaties,
 earthquakes, sieges, outbreaks and more), capped per type so battles don't crowd out the rest.
 Then it adds the major events (20 or more sitelinks) of broader types and all their subtypes:
-wars, genocides, rebellions, attacks, disasters and so on. It pages through the Wikidata Query
+wars, genocides, rebellions, attacks, disasters, treaties and so on. It pages through the Wikidata Query
 Service politely, and finishes with every event's alternative English names.
 
-Those rules miss some of the most famous events: eras such as the Renaissance, events Wikidata
-dates another way, such as Apollo 11 (launch date), and narrower types of treaty. So the fetch
-also takes a short hand-picked list, `FAMOUS_EVENTS` in `fetch.py`; add a Wikidata ID there for
-another one. Events with no date at all on Wikidata, such as the Trail of Tears, can't be added.
+Those rules miss some of the most famous events: eras such as the Renaissance, and events
+Wikidata dates another way, such as Apollo 11 (launch date). So the fetch also takes a
+short hand-picked list, `FAMOUS_EVENTS` in `fetch.py`; add a Wikidata ID there for another one.
+Events with no date at all on Wikidata, such as the Trail of Tears, can't be added. A few items
+with misleading dates are left out by `SKIPPED_ITEMS`.
 
 The World Wars' countries are those where at least two of their battles or other parts took
 place, because Wikidata itself lists almost none for them.
