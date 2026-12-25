@@ -291,6 +291,122 @@ def meanwhile(
         return cursor.fetchall()
 
 
+# Connections leave out events with no English name: a bare QID teaches nothing.
+_IN_TIME_ORDER = "earliest_year, start_month NULLS FIRST, start_day NULLS FIRST, wikidata_id"
+
+_LINKED_EVENTS = f"""
+SELECT link, {EVENT_COLUMNS}
+FROM (
+    SELECT CASE kind WHEN 'cause' THEN 'causes' ELSE 'before' END AS link, from_event AS other
+    FROM event_connections
+    WHERE to_event = %(wikidata_id)s AND kind IN ('cause', 'precedes')
+    UNION ALL
+    SELECT CASE kind WHEN 'cause' THEN 'results' ELSE 'after' END, to_event
+    FROM event_connections
+    WHERE from_event = %(wikidata_id)s AND kind IN ('cause', 'precedes')
+) AS links
+JOIN events ON wikidata_id = other
+WHERE label IS NOT NULL
+ORDER BY {_IN_TIME_ORDER}
+"""
+
+
+def linked_events(conn: psycopg.Connection, wikidata_id: str) -> list[dict[str, Any]]:
+    """Causes, results and what came before and after; `link` says which."""
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(_LINKED_EVENTS, {"wikidata_id": wikidata_id})
+        return cursor.fetchall()
+
+
+# UNION drops wholes that were already found, so a circle in the data ends.
+_WHOLES = f"""
+WITH RECURSIVE wholes AS (
+    SELECT to_event FROM event_connections
+    WHERE from_event = %(wikidata_id)s AND kind = 'part_of'
+    UNION
+    SELECT c.to_event FROM wholes AS w
+    JOIN event_connections AS c ON c.from_event = w.to_event AND c.kind = 'part_of'
+)
+SELECT EXISTS (
+           SELECT FROM event_connections
+           WHERE from_event = %(wikidata_id)s AND kind = 'part_of' AND to_event = wikidata_id
+       ) AS direct,
+       {EVENT_COLUMNS}
+FROM wholes
+JOIN events ON wikidata_id = to_event
+WHERE label IS NOT NULL AND wikidata_id <> %(wikidata_id)s
+ORDER BY latest_year - earliest_year, {_IN_TIME_ORDER}
+"""
+
+
+def wholes(conn: psycopg.Connection, wikidata_id: str) -> list[dict[str, Any]]:
+    """Everything the event belongs to, the shortest first; `direct` marks the closest ones."""
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(_WHOLES, {"wikidata_id": wikidata_id})
+        return cursor.fetchall()
+
+
+_PARTS = f"""
+SELECT * FROM (
+    SELECT count(*) OVER () AS total, sitelinks, {EVENT_COLUMNS}
+    FROM event_connections
+    JOIN events ON wikidata_id = from_event
+    WHERE to_event = %(wikidata_id)s AND kind = 'part_of' AND label IS NOT NULL
+    ORDER BY sitelinks DESC, wikidata_id
+    LIMIT %(limit)s
+) AS notable
+ORDER BY {_IN_TIME_ORDER}
+"""
+
+
+def parts(conn: psycopg.Connection, wikidata_id: str, *, limit: int) -> list[dict[str, Any]]:
+    """The most notable events that belong directly to this one, in order of time."""
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(_PARTS, {"wikidata_id": wikidata_id, "limit": limit})
+        return cursor.fetchall()
+
+
+# The first and last day an event may have started, as numbers that sort (June 1815 is
+# 18150601 to 18150631), so two events are in order only when their dates really say so.
+_FIRST_DAY = "start_year * 10000 + coalesce(start_month, 1) * 100 + coalesce(start_day, 1)"
+_LAST_DAY = "start_year * 10000 + coalesce(start_month, 12) * 100 + coalesce(start_day, 31)"
+
+_NEIGHBORS = f"""
+WITH this AS (
+    SELECT {_FIRST_DAY} AS first_day, {_LAST_DAY} AS last_day
+    FROM events
+    WHERE wikidata_id = %(wikidata_id)s AND start_precision >= 'year'
+), others AS (
+    SELECT CASE WHEN {_LAST_DAY} < this.first_day THEN 'before' ELSE 'after' END AS side,
+           {_FIRST_DAY} AS first_day, sitelinks, {EVENT_COLUMNS}
+    FROM this
+    CROSS JOIN event_connections
+    JOIN events ON wikidata_id = from_event
+    WHERE to_event = %(within)s AND kind = 'part_of' AND from_event <> %(wikidata_id)s
+      AND label IS NOT NULL AND start_precision >= 'year'
+      AND ({_LAST_DAY} < this.first_day OR {_FIRST_DAY} > this.last_day)
+), ranked AS (
+    SELECT *, row_number() OVER (
+        PARTITION BY side
+        ORDER BY CASE side WHEN 'before' THEN -first_day ELSE first_day END,
+                 sitelinks DESC, wikidata_id
+    ) AS rank
+    FROM others
+)
+SELECT * FROM ranked WHERE rank <= %(each_side)s ORDER BY first_day, wikidata_id
+"""
+
+
+def neighbors(
+    conn: psycopg.Connection, wikidata_id: str, *, within: str, each_side: int
+) -> list[dict[str, Any]]:
+    """The events closest in time that belong to the same one; `side` is before or after."""
+    params = {"wikidata_id": wikidata_id, "within": within, "each_side": each_side}
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(_NEIGHBORS, params)
+        return cursor.fetchall()
+
+
 # Points inside one or two boxes (two when the area crosses the antimeridian) whose
 # possible years overlap the range, most notable first. Boxes are compared in plain
 # longitude/latitude (geometry), so their edges follow the map's straight lines;

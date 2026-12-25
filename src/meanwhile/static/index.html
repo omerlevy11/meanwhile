@@ -56,12 +56,30 @@
   @media (prefers-reduced-motion: reduce) { .origin-pulse { animation: none; opacity: .35; } }
 
   main { padding: 28px var(--gutter-right) 56px var(--gutter-left); max-width: 1280px; }
-  #event { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 32px; align-items: end; }
   #event-title { font: 600 clamp(1.9rem, 4vw, 2.8rem)/1.05 var(--serif); margin: 0; outline: none;
                  font-variation-settings: "opsz" 120; }
   #event-when { font: 400 1.25rem/1.3 var(--serif); color: var(--brass); margin: 6px 0 0; }
   #event-where, #event-source { color: var(--muted); margin: 2px 0 0; }
-  .window { color: var(--muted); text-align: right; }
+  #connections { margin-top: 28px; }
+  #connections-title { margin: 0 0 16px; font: 600 1.45rem/1.2 var(--serif); }
+  #connection-groups { display: grid; gap: 24px 32px; align-items: start;
+                       grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+  .connection { min-width: 0; padding: 16px 18px; background: var(--surface); border-radius: 14px; }
+  .connection h4 { margin: 0 0 6px; color: var(--brass); font: 600 1rem/1.35 var(--sans); }
+  .connection ol { list-style: none; margin: 0; padding: 0; }
+  .connection li { position: relative; padding: 7px 0; }
+  .connection li a { font-weight: 600; }
+  .connection .when { color: var(--muted); font-size: .93rem; }
+  /* What came before and after reads down a line, with this event marked on it. */
+  .connection .timeline li { padding-left: 24px; }
+  .connection .timeline li::before { content: ""; position: absolute; left: 0; top: 14px; width: 10px; height: 10px;
+                                     border-radius: 50%; background: var(--muted); }
+  .connection .timeline li:not(:last-child)::after { content: ""; position: absolute; left: 4px; top: 24px; bottom: -14px;
+                                                     width: 2px; background: var(--line); }
+  .connection .timeline .here::before { background: var(--brass); box-shadow: 0 0 0 4px rgba(226, 176, 74, .25); }
+  .connection .more { margin-top: 8px; padding: 6px 14px; border-radius: 22px; background: none;
+                      border: 1px solid var(--muted); cursor: pointer; }
+  .window { margin-top: 32px; color: var(--muted); }
   .window select { margin: 0 4px; padding: 6px 10px; border-radius: 8px; background: var(--surface);
                    border: 1px solid var(--line); }
   #period { display: block; font-size: .92rem; }
@@ -110,8 +128,12 @@
     main { position: relative; z-index: 1; margin-top: -20px; padding-top: 22px; padding-bottom: 32px;
            background: var(--night); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, .4); }
     footer { position: relative; z-index: 1; background: var(--night); }
-    #event { grid-template-columns: 1fr; gap: 14px; }
-    .window { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; text-align: left; }
+    .window { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+    #connection-groups { gap: 12px; }
+    .connection li { padding: 9px 0; }
+    /* As in the lists below, the whole row opens the event. */
+    .connection li a { display: block; text-decoration: none; }
+    .connection li a::after { content: ""; position: absolute; inset: 0; }
     #meanwhile-status { margin: 0; min-height: 0; }
     #meanwhile-status:not(:empty) { margin-top: 16px; }
 
@@ -186,17 +208,6 @@
       <p id="event-where"></p>
       <p id="event-source"></p>
     </div>
-    <div class="window">
-      <label for="years">Meanwhile, within</label>
-      <select id="years">
-        <option value="0">the same years</option>
-        <option value="10" selected>10 years</option>
-        <option value="25">25 years</option>
-        <option value="50">50 years</option>
-        <option value="100">100 years</option>
-      </select>
-      <span id="period"></span>
-    </div>
   </section>
   <section id="explanation" aria-label="About this event" hidden>
     <div id="explanation-text"></div>
@@ -204,6 +215,21 @@
     <button type="button" id="explanation-retry">Try again</button>
     <p id="explanation-credit"></p>
   </section>
+  <section id="connections" aria-labelledby="connections-title" hidden>
+    <h3 id="connections-title">How it connects</h3>
+    <div id="connection-groups"></div>
+  </section>
+  <div class="window" id="window" hidden>
+    <label for="years">Meanwhile, within</label>
+    <select id="years">
+      <option value="0">the same years</option>
+      <option value="10" selected>10 years</option>
+      <option value="25">25 years</option>
+      <option value="50">50 years</option>
+      <option value="100">100 years</option>
+    </select>
+    <span id="period"></span>
+  </div>
   <p id="meanwhile-status" role="status"></p>
   <nav id="region-nav" aria-label="Jump to a region" hidden></nav>
   <div id="regions"></div>
@@ -484,6 +510,76 @@ function renderEvent(event) {
   $("event").hidden = false;
 }
 
+function eventLink(event) {
+  const link = el("a", eventName(event), { href: `/?event=${encodeURIComponent(event.id)}` });
+  link.addEventListener("click", (e) => { e.preventDefault(); show(event.id); });
+  return link;
+}
+
+function connectedItem(event) {
+  const item = el("li");
+  item.append(eventLink(event), el("div", event.date.display, { class: "when" }));
+  return item;
+}
+
+function connectionGroup(title, items, attrs) {
+  const group = el("section", null, { class: "connection" });
+  const list = el("ol", null, attrs);
+  list.append(...items);
+  group.append(el("h4", title), list);
+  return group;
+}
+
+// What belongs to an event: the best known, and all of it on request.
+function partsGroup(origin, { parts, parts_total }) {
+  const cut = parts.length < parts_total;
+  const group = connectionGroup(cut ? "Best known events in it" : "Events in it", parts.map(connectedItem));
+  if (!cut) return group;
+  const more = el("button", `Show all ${parts_total}`, { type: "button", class: "more" });
+  more.addEventListener("click", async () => {
+    more.disabled = true;
+    more.textContent = "Loading…";
+    try {
+      const all = await getJSON(`/events/${encodeURIComponent(origin.id)}/connections?parts=1000`);
+      const known = parts.map(({ id }) => id);
+      group.querySelector("h4").textContent = `All ${parts_total} events in it`;
+      group.querySelector("ol").replaceChildren(...all.parts.map(connectedItem));
+      more.remove();
+      // The button is gone, so move the focus to the first event it added.
+      const added = all.parts.findIndex(({ id }) => !known.includes(id));
+      group.querySelectorAll("li a")[added]?.focus({ preventScroll: true });
+    } catch {
+      more.disabled = false;
+      more.textContent = "Couldn't load them. Try again";
+    }
+  });
+  group.append(more);
+  return group;
+}
+
+// `connections` is null when they couldn't be loaded; the rest of the page still works.
+function renderConnections(origin, connections) {
+  const groups = [];
+  if (connections) {
+    const { part_of, causes, results, before, after, neighbors, parts } = connections;
+    const lists = [["Part of", part_of], ["What led to it", causes], ["What it led to", results],
+                   ["Came before it", before], ["Came after it", after]];
+    for (const [title, events] of lists) {
+      if (events.length) groups.push(connectionGroup(title, events.map(connectedItem)));
+    }
+    if (neighbors) {
+      const here = el("li", null, { class: "here", "aria-current": "true" });
+      here.append(el("strong", eventName(origin)), el("div", origin.date.display, { class: "when" }));
+      groups.push(connectionGroup(`Before and after, within ${eventName(neighbors.within)}`,
+        [...neighbors.before.map(connectedItem), here, ...neighbors.after.map(connectedItem)],
+        { class: "timeline" }));
+    }
+    if (parts.length) groups.push(partsGroup(origin, connections));
+  }
+  $("connection-groups").replaceChildren(...groups);
+  $("connections").hidden = !groups.length;
+}
+
 // The title of an English Wikipedia article, from its address.
 function articleTitle(url) {
   const path = /^https:\/\/en\.wikipedia\.org\/wiki\/(.+)$/.exec(url ?? "")?.[1];
@@ -567,9 +663,7 @@ function renderMeanwhile(body) {
     const list = el("ol");
     for (const event of events) {
       const item = el("li");
-      const link = el("a", eventName(event), { href: `/?event=${encodeURIComponent(event.id)}` });
-      link.addEventListener("click", (e) => { e.preventDefault(); show(event.id); });
-      item.append(link, el("div", event.date.display, { class: "when" }),
+      item.append(eventLink(event), el("div", event.date.display, { class: "when" }),
                   el("div", relation(body.event, event), { class: "relation" }));
       if (!event.location) item.append(el("div", "Not on the map: location unknown", { class: "unmapped" }));
       list.append(item);
@@ -605,11 +699,18 @@ async function show(id, { push = true } = {}) {
   $("meanwhile-status").textContent = "Loading…";
   try {
     const params = new URLSearchParams({ years: $("years").value });
-    const body = await getJSON(`/events/${encodeURIComponent(id)}/meanwhile?${params}`);
+    const path = `/events/${encodeURIComponent(id)}`;
+    const [body, connections] = await Promise.all([
+      getJSON(`${path}/meanwhile?${params}`),
+      // Another choice of years changes nothing here, and must not fold an opened list.
+      currentEvent === id ? undefined : getJSON(`${path}/connections`).catch(() => null),
+    ]);
     if (request !== showRequest) return;
     const changed = currentEvent !== id;
     currentEvent = id;
     renderEvent(body.event);
+    if (connections !== undefined) renderConnections(body.event, connections);
+    $("window").hidden = false;
     if (changed) {
       $("explanation-retry").onclick = () => explain(body.event);
       explain(body.event); // not awaited: the rest of the page doesn't depend on Wikipedia
@@ -627,6 +728,8 @@ async function show(id, { push = true } = {}) {
     currentEvent = null;
     history.replaceState({ event: id }, "", `/?event=${encodeURIComponent(id)}`);
     $("event").hidden = true;
+    $("connections").hidden = true;
+    $("window").hidden = true;
     $("explanation").hidden = true;
     $("period").textContent = "";
     $("regions").replaceChildren();
