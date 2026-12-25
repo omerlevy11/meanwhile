@@ -61,6 +61,13 @@
                  font-variation-settings: "opsz" 120; }
   #event-when { font: 400 1.25rem/1.3 var(--serif); color: var(--brass); margin: 6px 0 0; }
   #event-where, #event-source { color: var(--muted); margin: 2px 0 0; }
+  .study { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 14px 0 0; }
+  #save { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 22px; cursor: pointer;
+          background: none; border: 1px solid var(--muted); }
+  #save svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+  #save.saved { border-color: var(--brass); }
+  #save.saved svg { color: var(--brass); fill: currentColor; }
+  #save-status { margin: 0; color: var(--muted); font-size: .92rem; }
   #connections { margin-top: 28px; }
   #connections-title { margin: 0 0 16px; font: 600 1.45rem/1.2 var(--serif); }
   #connection-groups { display: grid; gap: 24px 32px; align-items: start;
@@ -167,8 +174,9 @@
     <h1><a href="/">Meanwhile</a></h1>
     <p class="tagline">Pick a moment in history and see what else was happening around the world.</p>
     <nav class="site-nav" aria-label="Pages">
-      <a href="/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 9C12 3.5 19 6 19 14M7.5 9C4 11 4 15 5 18"/><circle cx="8" cy="8.5" r="3"/><circle cx="19" cy="16" r="2"/><circle cx="5.5" cy="19" r="2"/></svg>What else was happening</a>
-      <a href="/map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20"/></svg>Map of events by year</a>
+      <a href="/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 9C12 3.5 19 6 19 14M7.5 9C4 11 4 15 5 18"/><circle cx="8" cy="8.5" r="3"/><circle cx="19" cy="16" r="2"/><circle cx="5.5" cy="19" r="2"/></svg><span class="wide">What else was happening</span><span class="narrow">Explore</span></a>
+      <a href="/map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20"/></svg><span class="wide">Map of events by year</span><span class="narrow">Map</span></a>
+      <a href="/study"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h11v16l-5.5-4-5.5 4z"/></svg><span class="wide">Study your list</span><span class="narrow">Study</span></a>
     </nav>
   </div>
   <div class="finder">
@@ -211,6 +219,11 @@
       <p id="event-when"></p>
       <p id="event-where"></p>
       <p id="event-source"></p>
+      <p class="study">
+        <button type="button" id="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h11v16l-5.5-4-5.5 4z"/></svg><span id="save-text"></span></button>
+        <a href="/study" id="to-study"></a>
+      </p>
+      <p id="save-status" role="status"></p>
     </div>
   </section>
   <section id="explanation" aria-label="About this event" hidden>
@@ -251,6 +264,7 @@
 </footer>
 
 <script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/saved.js"></script>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -518,7 +532,23 @@ function renderEvent(event) {
   source.replaceChildren("Sources: ", el("a", "Wikidata", { href: event.source.wikidata_url }));
   const wikipedia = event.source.wikipedia_url && safeLink(event.source.wikipedia_url);
   if (wikipedia) source.append(", ", el("a", "Wikipedia", { href: wikipedia }));
+  $("save").onclick = () => {
+    const stored = savedEvents.has(event.id) ? savedEvents.remove(event.id) : savedEvents.add(event);
+    showSaved(event.id);
+    if (!stored) $("save-status").textContent = "This browser doesn't let the site keep a list.";
+  };
+  showSaved(event.id);
   $("event").hidden = false;
+}
+
+function showSaved(id) {
+  const saved = savedEvents.has(id);
+  const count = savedEvents.all().length;
+  $("save").classList.toggle("saved", saved);
+  $("save-text").textContent = saved ? "Remove from study list" : "Save to study list";
+  $("to-study").textContent = `Study your list (${count})`;
+  $("to-study").hidden = !count;
+  $("save-status").textContent = "";
 }
 
 function eventLink(event) {
@@ -819,6 +849,10 @@ $("search").addEventListener("keydown", (e) => {
 $("years").addEventListener("change", () => { if (requestedEvent) show(requestedEvent); });
 for (const button of document.querySelectorAll("[data-event]")) {
   button.addEventListener("click", () => show(button.dataset.event));
+}
+// The list can change on the study page, in another tab or before coming Back to this one.
+for (const change of ["storage", "pageshow"]) {
+  window.addEventListener(change, () => { if (currentEvent) showSaved(currentEvent); });
 }
 window.addEventListener("popstate", () => show(eventFromUrl() ?? FEATURED, { push: false }));
 // With no event in the address, open on a featured one so the page shows what it does.

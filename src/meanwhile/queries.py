@@ -400,6 +400,103 @@ def linked_events(conn: psycopg.Connection, wikidata_id: str) -> list[dict[str, 
         return cursor.fetchall()
 
 
+_EVENTS_BY_ID = f"""
+SELECT {EVENT_COLUMNS} FROM events WHERE wikidata_id = ANY (%(ids)s) AND label IS NOT NULL
+"""
+
+
+def named_events(conn: psycopg.Connection, ids: list[str]) -> list[dict[str, Any]]:
+    """Those of the events that exist and have an English name, in no particular order."""
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(_EVENTS_BY_ID, {"ids": ids})
+        return cursor.fetchall()
+
+
+def namesakes(conn: psycopg.Connection, ids: list[str]) -> list[dict[str, Any]]:
+    """The years of other events called the same as one of these; `asked` says which."""
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(
+            "SELECT event.wikidata_id AS asked, other.earliest_year, other.latest_year"
+            " FROM events AS event JOIN events AS other"
+            " ON lower(other.label) = lower(event.label) AND other.wikidata_id <> event.wikidata_id"
+            " WHERE event.wikidata_id = ANY (%(ids)s)",
+            {"ids": ids},
+        )
+        return cursor.fetchall()
+
+
+_CAUSES_AND_RESULTS = f"""
+SELECT asked, link, quote, quote_article, {EVENT_COLUMNS}
+FROM (
+    SELECT to_event AS asked, 'cause' AS link, from_event AS other, quote, quote_article
+    FROM event_connections
+    WHERE to_event = ANY (%(ids)s) AND kind = 'cause'
+    UNION ALL
+    SELECT from_event, 'result', to_event, quote, quote_article
+    FROM event_connections
+    WHERE from_event = ANY (%(ids)s) AND kind = 'cause'
+) AS links
+JOIN events ON wikidata_id = other
+WHERE label IS NOT NULL
+"""
+
+
+def causes_and_results(conn: psycopg.Connection, ids: list[str]) -> list[dict[str, Any]]:
+    """The stated causes and results of several events; `asked` says whose, `link` which."""
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(_CAUSES_AND_RESULTS, {"ids": ids})
+        return cursor.fetchall()
+
+
+# Nothing that began after an event caused it, and nothing that was over before it began
+# resulted from it. "What led to it" therefore gets wrong answers from after the event, and
+# "what did it lead to" from before. The best known events nearby in time and place come first.
+_WRONG_OPTIONS = f"""
+SELECT {EVENT_COLUMNS}
+FROM events
+WHERE {{impossible}} AND label IS NOT NULL AND NOT wikidata_id = ANY (%(linked)s)
+ORDER BY {{near}} AND regions && %(regions)s::text[] DESC, {{near}} DESC,
+         sitelinks DESC, wikidata_id
+LIMIT %(limit)s
+"""
+_WRONG_CAUSES = _WRONG_OPTIONS.format(
+    impossible="earliest_year > %(latest_year)s",
+    near="earliest_year <= %(latest_year)s + %(years)s",
+)
+_WRONG_RESULTS = _WRONG_OPTIONS.format(
+    impossible="latest_year < %(earliest_year)s",
+    near="latest_year >= %(earliest_year)s - %(years)s",
+)
+
+
+def wrong_options(
+    conn: psycopg.Connection,
+    link: str,
+    *,
+    earliest_year: int,
+    latest_year: int,
+    regions: list[str],
+    linked: list[str],
+    years: int,
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Events whose dates rule them out as a cause (or a result) of an event of these years.
+
+    `linked` are left out all the same: the source states them, whatever their dates say.
+    """
+    params = {
+        "earliest_year": earliest_year,
+        "latest_year": latest_year,
+        "regions": regions,
+        "linked": linked,
+        "years": years,
+        "limit": limit,
+    }
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(_WRONG_CAUSES if link == "cause" else _WRONG_RESULTS, params)
+        return cursor.fetchall()
+
+
 # UNION drops wholes that were already found, so a circle in the data ends.
 _WHOLES = f"""
 WITH RECURSIVE wholes AS (

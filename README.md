@@ -97,10 +97,15 @@ Wikipedia comes with the sentence that states it and a link to the article.
 link; share a view as `/map?year=1815&span=10`. The 500 most notable events in view are
 drawn, and the page says when there are more.
 
+**Save to study list**, under an event's name, adds it to the list at `/study`, where a quiz of up to
+ten questions asks when the saved events were, what led to them and what they led to, then offers
+the missed ones again. The list is kept in the browser's `localStorage`: there are no accounts, so it
+doesn't follow you to another device, and on an iPhone the home screen app and Safari each have their own.
+
 On an iPhone, Share > Add to Home Screen gives the site its own icon and opens it full screen,
 like an app.
 
-Both pages are plain HTML and JavaScript (`src/meanwhile/static/`) that call the API
+The pages are plain HTML and JavaScript (`src/meanwhile/static/`) that call the API
 below, with shared styles in `site.css`. The map uses [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause,
 bundled in `static/vendor/leaflet` with its license) and OpenStreetMap's standard tiles,
 darkened in CSS. Visitors' browsers load the tiles from tile.openstreetmap.org and the
@@ -170,6 +175,17 @@ response also carries a readable `display` date.
   - `neighbors`: the two closest events on each side, by start date, that belong to the same
     event (`within`). Only events whose dates put them clearly before or after count.
   - Events with no English name are left out.
+
+- `GET /quiz?event=Q48314&event=Q361&limit=10`: multiple-choice questions about up to 100 events,
+  different on every call. Each has a `prompt`, four `options` and the position of the right one
+  (`answer`); every event is asked about once before any is asked about twice.
+  - `date`: the year an event began, or its decade or century when no more is known. Skipped when
+    the event's name contains it, or its description names an earlier year than the only one known.
+    Dates of other events of the same name are never among the wrong options.
+  - `cause`, `result`: one of the event's stated causes or results, with its `quote` if there is one.
+    Only events with a known cause or result get these. The wrong options are ruled out by their
+    dates: they began after the event, or before it for a result.
+  - Events that aren't in the dataset or have no English name are left out, so `questions` can be empty.
 
 - `GET /map/events?west=&south=&east=&north=&from_year=&to_year=&limit=500`: events
   with a known location inside a map area and year range, as GeoJSON
