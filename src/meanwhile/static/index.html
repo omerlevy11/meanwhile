@@ -83,6 +83,10 @@
   .window select { margin: 0 4px; padding: 6px 10px; border-radius: 8px; background: var(--surface);
                    border: 1px solid var(--line); }
   #period { display: block; font-size: .92rem; }
+  #explanation { max-width: 72ch; margin-top: 22px; }
+  #explanation-text p { margin: 0 0 14px; }
+  #explanation button { padding: 0; border: 0; background: none; color: var(--brass); font-weight: 600; cursor: pointer; }
+  #explanation-credit { margin: 6px 0 0; color: var(--muted); font-size: .88rem; }
   #meanwhile-status { color: var(--muted); margin: 20px 0 0; min-height: 1.2em; }
   #regions { display: grid; gap: 28px 32px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
              margin-top: 24px; }
@@ -205,6 +209,12 @@
       <p id="event-source"></p>
     </div>
   </section>
+  <section id="explanation" aria-label="About this event" hidden>
+    <div id="explanation-text"></div>
+    <button type="button" id="explanation-more" aria-expanded="false" aria-controls="explanation-text">Read more</button>
+    <button type="button" id="explanation-retry">Try again</button>
+    <p id="explanation-credit"></p>
+  </section>
   <section id="connections" aria-labelledby="connections-title" hidden>
     <h3 id="connections-title">How it connects</h3>
     <div id="connection-groups"></div>
@@ -229,7 +239,10 @@
   <p>Event data from <a href="https://www.wikidata.org/">Wikidata</a>, available under CC0. Map data
   © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Dates are never shown
   more precisely than the source gives them, and are in the source's calendar. Unknown names and places
-  are shown as unknown. Your browser loads the map tiles from OpenStreetMap and the fonts from Google Fonts.</p>
+  are shown as unknown. Explanations are introductions of
+  <a href="https://en.wikipedia.org/">Wikipedia</a> articles, under
+  <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Your browser loads them from
+  Wikipedia, the map tiles from OpenStreetMap and the fonts from Google Fonts.</p>
 </footer>
 
 <script src="/static/vendor/leaflet/leaflet.js"></script>
@@ -567,6 +580,78 @@ function renderConnections(origin, connections) {
   $("connections").hidden = !groups.length;
 }
 
+// The title of an English Wikipedia article, from its address.
+function articleTitle(url) {
+  const path = /^https:\/\/en\.wikipedia\.org\/wiki\/(.+)$/.exec(url ?? "")?.[1];
+  return path ? decodeURIComponent(path).replaceAll("_", " ") : null;
+}
+
+// The introduction of an article as paragraphs of plain text; none if there is no such article.
+async function introduction(title) {
+  const params = new URLSearchParams({
+    action: "query", prop: "extracts", exintro: "1", explaintext: "1", redirects: "1", titles: title,
+    format: "json", formatversion: "2", origin: "*", // lets any site read the answer
+    maxage: "86400", smaxage: "86400", // the same event opened again needn't ask Wikipedia
+  });
+  const body = await getJSON(`https://en.wikipedia.org/w/api.php?${params}`);
+  if (!body.query) throw new Error("Wikipedia answered with an error.");
+  return (body.query.pages[0].extract ?? "")
+    .replace(/\(\s*[;,]\s*/g, "(").replace(/\s*\(\s*\)/g, "") // left where a pronunciation was removed
+    .split("\n").map((paragraph) => paragraph.trim()).filter(Boolean);
+}
+
+const SHORT_EXPLANATION = 200; // characters; a shorter first paragraph brings the next one along
+
+function setExplanation(paragraphs, { credit = [], retry = false } = {}) {
+  let shown = 0, length = 0;
+  while (shown < paragraphs.length && length < SHORT_EXPLANATION) length += paragraphs[shown++].length;
+  $("explanation-text").replaceChildren(...paragraphs.map((text, index) => {
+    const paragraph = el("p", text);
+    paragraph.hidden = index >= shown;
+    return paragraph;
+  }));
+  $("explanation-more").hidden = shown >= paragraphs.length;
+  $("explanation-more").textContent = "Read more";
+  $("explanation-more").setAttribute("aria-expanded", "false");
+  $("explanation-more").onclick = () => {
+    const open = $("explanation-more").getAttribute("aria-expanded") !== "true";
+    [...$("explanation-text").children].forEach((paragraph, index) => { paragraph.hidden = !open && index >= shown; });
+    $("explanation-more").textContent = open ? "Show less" : "Read more";
+    $("explanation-more").setAttribute("aria-expanded", String(open));
+  };
+  $("explanation-retry").hidden = !retry;
+  $("explanation-credit").replaceChildren(...credit);
+  $("explanation-credit").hidden = !credit.length;
+  $("explanation").hidden = false;
+}
+
+async function explain(event) {
+  const title = articleTitle(event.source.wikipedia_url);
+  let paragraphs = [];
+  if (title) {
+    setExplanation(["Loading the explanation…"]);
+    try {
+      paragraphs = await introduction(title);
+    } catch {
+      if (currentEvent === event.id) setExplanation(["Couldn't load the explanation from Wikipedia."], { retry: true });
+      return;
+    }
+    if (currentEvent !== event.id) return; // another event was opened meanwhile
+  }
+  if (paragraphs.length) {
+    setExplanation(paragraphs, { credit: [
+      "From the Wikipedia article ", el("a", title, { href: event.source.wikipedia_url }), " by its contributors, ",
+      el("a", "CC BY-SA 4.0", { href: "https://creativecommons.org/licenses/by-sa/4.0/" }), ", shortened.",
+    ] });
+  } else if (event.description) {
+    const description = event.description[0].toUpperCase() + event.description.slice(1);
+    const why = title ? "Wikipedia has no introduction for this event." : "No English Wikipedia article covers this event.";
+    setExplanation([description.replace(/([^.!?])$/, "$1.")], { credit: [`${why} This short description is from Wikidata.`] });
+  } else {
+    setExplanation(["No explanation available: the sources only give this event's basic facts."]);
+  }
+}
+
 function renderMeanwhile(body) {
   const { from_year, to_year } = body.period;
   $("period").textContent = `${yearText(from_year)} to ${yearText(to_year)}`;
@@ -626,6 +711,10 @@ async function show(id, { push = true } = {}) {
     renderEvent(body.event);
     if (connections !== undefined) renderConnections(body.event, connections);
     $("window").hidden = false;
+    if (changed) {
+      $("explanation-retry").onclick = () => explain(body.event);
+      explain(body.event); // not awaited: the rest of the page doesn't depend on Wikipedia
+    }
     renderMeanwhile(body);
     const url = `/?event=${encodeURIComponent(id)}`;
     if (push && changed) history.pushState({ event: id }, "", url);
@@ -641,6 +730,7 @@ async function show(id, { push = true } = {}) {
     $("event").hidden = true;
     $("connections").hidden = true;
     $("window").hidden = true;
+    $("explanation").hidden = true;
     $("period").textContent = "";
     $("regions").replaceChildren();
     $("region-nav").hidden = true;

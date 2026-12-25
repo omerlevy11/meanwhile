@@ -81,6 +81,11 @@ BCE (`500 BCE`). Link straight to one with
 `/?event=Q48314` (Battle of Waterloo). With no event in the address the page opens on
 Waterloo.
 
+Each event opens with an explanation: the introduction of its English Wikipedia article, first
+paragraph shown and the rest behind **Read more**. The visitor's browser loads it from Wikipedia
+when the event is opened, so nothing is stored here and events added later get one too. The 1,187
+events of the snapshot without an English article show Wikidata's short description, if there is one.
+
 **How it connects** shows what the event was part of, what led to it, what it led to, the events
 just before and after it in the same war or campaign, and the best known events in it. About half
 of the events have connections; for the others the section is left out.
@@ -283,6 +288,9 @@ Migrations are plain SQL files applied in order by `python -m meanwhile migrate`
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The snapshot in
   `data/events.jsonl` is CC0 too. Each event links back to its Wikidata item, and to its
   English Wikipedia article where there is one.
+- Explanations: introductions of [Wikipedia](https://en.wikipedia.org/) articles by their
+  contributors, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They are
+  shown with a link to the article and the license, and are not stored in this repository.
 - Map data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
   under the ODbL. The tiles are OpenStreetMap's standard tiles, served by the OpenStreetMap
   Foundation and shown with attribution on both pages.

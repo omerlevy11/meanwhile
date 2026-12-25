@@ -163,3 +163,22 @@ def _png_size(client: TestClient, path: str) -> str:
     assert response.content.startswith(b"\x89PNG")
     width, height = (int.from_bytes(response.content[i : i + 4], "big") for i in (16, 20))
     return f"{width}x{height}"
+
+
+def test_page_explains_the_event_with_its_wikipedia_introduction(client: TestClient) -> None:
+    page = client.get("/").text
+
+    # Between the event and what else was happening, so it is read before the lists.
+    assert page.index('id="event"') < page.index('id="explanation"')
+    assert page.index('id="explanation"') < page.index('id="meanwhile-status"')
+    assert re.search(r'<section id="explanation"[^>]*aria-label="', page)
+    assert re.search(r'<button[^>]*id="explanation-more"[^>]*aria-expanded="false"', page)
+    assert "https://en.wikipedia.org/w/api.php" in page
+
+
+def test_page_credits_wikipedias_authors_and_license(client: TestClient) -> None:
+    # The text is CC BY-SA: it needs a credit, a link to the license and a note of changes.
+    page = client.get("/").text
+
+    assert "https://creativecommons.org/licenses/by-sa/4.0/" in page
+    assert "shortened" in page
