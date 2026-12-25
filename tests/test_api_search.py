@@ -124,6 +124,94 @@ def test_wildcards_stay_literal_after_normalizing(client: TestClient) -> None:
     assert ids(client, q="％") == ["Q4"]  # a fullwidth percent sign, normalized to "%"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "cannae 216 bce",
+        "Cannae, 216 BCE",
+        "cannae 216 B.C.",
+        "216bc cannae",
+        "216 bce battle",
+    ],
+)
+def test_text_may_include_a_bce_year(client: TestClient, text: str) -> None:
+    assert ids(client, q=text) == ["Q179591"]
+
+
+def test_text_may_include_a_year(client: TestClient) -> None:
+    assert ids(client, q="war 1916") == ["Q361"]
+    assert ids(client, q="war 1916 ad") == ["Q361"]
+    assert ids(client, q="war 1950") == []
+    assert ids(client, q="cannae 215 bce") == []
+
+
+def test_a_year_alone_finds_what_happened_then(client: TestClient) -> None:
+    assert ids(client, q="1916") == ["Q361"]
+    assert ids(client, q="1870") == ["Q3"]  # "19th century"
+
+
+def test_events_dated_to_the_year_come_before_wider_ranges(
+    conn: psycopg.Connection, tmp_path: Path
+) -> None:
+    century = {"time": "1850-01-01T00:00:00Z", "precision": 7, "calendar": None}
+    exact = {"time": "1815-06-18T00:00:00Z", "precision": 11, "calendar": None}
+    records = [
+        record(qid="Q1", label="Long drought", sitelinks=90, start=century),
+        record(qid="Q2", label="Battle of Waterloo", sitelinks=50, start=exact),
+    ]
+    with api_client(conn, tmp_path, records) as client:
+        assert ids(client, q="1815") == ["Q2", "Q1"]
+
+
+def test_a_number_in_the_name_still_matches(client: TestClient) -> None:
+    assert ids(client, q="100%") == ["Q4"]
+    assert ids(client, q="100") == ["Q4"]
+
+
+@pytest.mark.parametrize("text", ["canae", "cannea", "batle cannae", "canae 216 bce"])
+def test_a_typo_finds_the_closest_names(client: TestClient, text: str) -> None:
+    body = client.get("/events", params={"q": text}).json()
+
+    assert [e["id"] for e in body["events"]] == ["Q179591"]
+    assert body["approximate"] is True
+    assert body["next_offset"] is None
+
+
+def test_the_closest_name_comes_first(conn: psycopg.Connection, tmp_path: Path) -> None:
+    records = [
+        record(qid="Q1", label="Battle of Verden", sitelinks=90),
+        record(qid="Q2", label="Battle of Verdun", sitelinks=50),
+    ]
+    with api_client(conn, tmp_path, records) as client:
+        assert ids(client, q="verdum") == ["Q2", "Q1"]
+
+
+def test_exact_matches_are_not_mixed_with_similar_names(client: TestClient) -> None:
+    body = client.get("/events", params={"q": "cannae"}).json()
+
+    assert [e["id"] for e in body["events"]] == ["Q179591"]
+    assert body["approximate"] is False
+
+
+def test_typos_respect_the_other_filters(client: TestClient) -> None:
+    assert ids(client, q="canae", region="Asia") == []
+    assert ids(client, q="canae 1815") == []
+
+
+def test_unrelated_or_short_words_have_no_similar_names(client: TestClient) -> None:
+    assert ids(client, q="pizza") == []
+    assert ids(client, q="wxr") == []
+    assert ids(client, q="x" * 200) == []
+
+
+def test_paging_past_the_last_match_does_not_fall_back_to_similar_names(
+    client: TestClient,
+) -> None:
+    body = client.get("/events", params={"q": "cannae", "offset": 5}).json()
+
+    assert body == {"events": [], "next_offset": None, "approximate": False}
+
+
 def test_period_returns_events_overlapping_it(client: TestClient) -> None:
     assert ids(client, from_year=1901, to_year=1920) == ["Q361"]
     assert ids(client, from_year=1918, to_year=1950) == ["Q361"]

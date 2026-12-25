@@ -1,5 +1,7 @@
 """Hand-written, parameterized SQL for the API."""
 
+import re
+from dataclasses import dataclass
 from typing import Any
 
 import psycopg
@@ -25,11 +27,93 @@ def get_event(conn: psycopg.Connection, wikidata_id: str) -> dict[str, Any] | No
         return cursor.fetchone()
 
 
+# What a search looks through. The trigram index of migration 005 is on this expression.
+_SEARCHED_TEXT = "search_text(label)"
+
 # A word is escaped after search_text() has normalized it, because normalizing can produce
 # a pattern character (fullwidth "％" becomes "%"). _ESCAPED_LIKE takes LIKE's wildcards
 # literally; in _ESCAPED_REGEX every character that isn't a letter or digit is literal.
 _ESCAPED_LIKE = r"regexp_replace(search_text({word}), '([\\%%_])', '\\\1', 'g')"
 _ESCAPED_REGEX = r"regexp_replace(search_text({word}), '([^[:alnum:]])', '\\\1', 'g')"
+_CONTAINS_WORD = _SEARCHED_TEXT + " LIKE '%%' || " + _ESCAPED_LIKE + " || '%%'"
+_STARTS_WORD = _SEARCHED_TEXT + r" ~ ('\m' || " + _ESCAPED_REGEX + ")"
+_IN_YEAR = "(earliest_year <= {year} AND latest_year >= {year})"
+_DATED_TO_YEAR = "(earliest_year = {year} OR latest_year = {year})"
+
+# The fewest letter edits between a searched word and any word of the name.
+_EDITS = (
+    "SELECT min(levenshtein_less_equal(name_word, search_text({word}), {max_edits}))"
+    " FROM regexp_split_to_table(" + _SEARCHED_TEXT + ", '[^[:alnum:]]+') AS name_word"
+)
+_LONGEST_TYPO = 30  # levenshtein rejects very long input, and no name has such words
+
+
+@dataclass(frozen=True)
+class _Term:
+    """One part of the search text: a word, a year, or a number that could be either."""
+
+    word: str | None
+    year: int | None
+
+
+_ERA_YEAR = re.compile(r"([0-9]{1,4})(bce?|ce|ad)", re.IGNORECASE)
+
+
+def _parse_terms(text: str) -> list[_Term]:
+    """Split search text into terms, so "Cannae, 216 BCE" is a word and the year -215.
+
+    A number with an era is a year. Without one, 3 or 4 digits are a year CE or part of
+    a name; fewer are only part of a name, because "2" is rarely meant as the year 2.
+    """
+    terms: list[_Term] = []
+    words = [word for part in text.split() if (word := part.strip(",;"))]
+    while words:
+        word = words.pop(0)
+        era = words[0].replace(".", "") if words else ""
+        if match := _ERA_YEAR.fullmatch(word + era):
+            if word.isdecimal():
+                words.pop(0)  # the era was a word of its own
+        else:
+            match = _ERA_YEAR.fullmatch(word.replace(".", ""))
+        if match and (number := int(match[1])):
+            is_bce = match[2].lower().startswith("b")
+            terms.append(_Term(word=None, year=1 - number if is_bce else number))
+        elif re.fullmatch("[0-9]{3,4}", word) and int(word):
+            terms.append(_Term(word=word, year=int(word)))
+        else:
+            terms.append(_Term(word=word, year=None))
+    return terms
+
+
+def _max_edits(word: str) -> int:
+    """How many letters of a word may be wrong. Swapping two letters counts as two."""
+    if len(word) < 4 or len(word) > _LONGEST_TYPO or not word.isalpha():
+        return 0
+    return 1 if len(word) < 6 else 2
+
+
+def _filters(
+    *,
+    from_year: int | None,
+    to_year: int | None,
+    region: str | None,
+    country: str | None,
+) -> tuple[list[sql.Composable], dict[str, Any]]:
+    conditions: list[sql.Composable] = []
+    params: dict[str, Any] = {}
+    if from_year is not None:
+        conditions.append(sql.SQL("latest_year >= %(from_year)s"))
+        params["from_year"] = from_year
+    if to_year is not None:
+        conditions.append(sql.SQL("earliest_year <= %(to_year)s"))
+        params["to_year"] = to_year
+    if region is not None:
+        conditions.append(sql.SQL("regions @> ARRAY[%(region)s]::text[]"))
+        params["region"] = region
+    if country is not None:
+        conditions.append(sql.SQL("countries @> ARRAY[%(country)s]::text[]"))
+        params["country"] = country
+    return conditions, params
 
 
 def search_events(
@@ -45,52 +129,91 @@ def search_events(
 ) -> list[dict[str, Any]]:
     """Events matching every given filter, most notable (most sitelinks) first.
 
-    Text matches names that contain each of its words, in any order. Names where every
-    word matches the start of a word come first, so "acre" finds Acre before a massacre.
+    Text matches names that contain each of its words, in any order; a year in it matches
+    events that could be from that year. Names where every word matches the start of a word
+    and events dated to that very year come first, so "acre" finds Acre before a massacre.
     A period matches every event whose possible years overlap it, so imprecise
     dates ("19th century") are found by any year they could be.
     Only the filters that were given go into the SQL, so each query gets a plan
     for the conditions it actually has.
     """
-    conditions: list[sql.Composable] = []
-    params: dict[str, Any] = {"limit": limit, "offset": offset}
-    word_starts: list[sql.Composable] = []
-    for i, word in enumerate((text or "").split()):
-        placeholder = sql.Placeholder(f"word{i}")
-        conditions.append(
-            sql.SQL("search_text(label) LIKE '%%' || " + _ESCAPED_LIKE + " || '%%'").format(
-                word=placeholder
-            )
-        )
-        word_starts.append(
-            sql.SQL(r"search_text(label) ~ ('\m' || " + _ESCAPED_REGEX + ")").format(
-                word=placeholder
-            )
-        )
-        params[f"word{i}"] = word
-    if from_year is not None:
-        conditions.append(sql.SQL("latest_year >= %(from_year)s"))
-        params["from_year"] = from_year
-    if to_year is not None:
-        conditions.append(sql.SQL("earliest_year <= %(to_year)s"))
-        params["to_year"] = to_year
-    if region is not None:
-        conditions.append(sql.SQL("regions @> ARRAY[%(region)s]::text[]"))
-        params["region"] = region
-    if country is not None:
-        conditions.append(sql.SQL("countries @> ARRAY[%(country)s]::text[]"))
-        params["country"] = country
-    where = sql.SQL(" AND ").join(conditions) if conditions else sql.SQL("TRUE")
-    rank = (
-        sql.SQL("({}) DESC, ").format(sql.SQL(" AND ").join(word_starts))
-        if word_starts
-        else sql.SQL("")
+    conditions, params = _filters(
+        from_year=from_year, to_year=to_year, region=region, country=country
     )
+    params |= {"limit": limit, "offset": offset}
+    best: list[sql.Composable] = []
+    for i, term in enumerate(_parse_terms(text or "")):
+        matches, best_matches = [], []
+        names = {"word": sql.Placeholder(f"word{i}"), "year": sql.Placeholder(f"year{i}")}
+        if term.word is not None:
+            matches.append(_CONTAINS_WORD)
+            best_matches.append(_STARTS_WORD)
+            params[f"word{i}"] = term.word
+        if term.year is not None:
+            matches.append(_IN_YEAR)
+            best_matches.append(_DATED_TO_YEAR)
+            params[f"year{i}"] = term.year
+        conditions.append(sql.SQL("(" + " OR ".join(matches) + ")").format(**names))
+        best.append(sql.SQL("(" + " OR ".join(best_matches) + ")").format(**names))
+    where = sql.SQL(" AND ").join(conditions) if conditions else sql.SQL("TRUE")
+    rank = sql.SQL("({}) DESC, ").format(sql.SQL(" AND ").join(best)) if best else sql.SQL("")
     query = sql.SQL(
         "SELECT " + EVENT_COLUMNS + " FROM events WHERE {where}"
         " ORDER BY {rank}sitelinks DESC, wikidata_id"
         " LIMIT %(limit)s OFFSET %(offset)s"
     ).format(where=where, rank=rank)
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(query, params)
+        return cursor.fetchall()
+
+
+def similar_events(
+    conn: psycopg.Connection,
+    *,
+    text: str,
+    from_year: int | None,
+    to_year: int | None,
+    region: str | None,
+    country: str | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Events whose names are a few letters away from `text`, closest first.
+
+    For text that search_events finds nothing for. Years and filters must still match.
+    """
+    conditions, params = _filters(
+        from_year=from_year, to_year=to_year, region=region, country=country
+    )
+    params["limit"] = limit
+    edits: list[sql.Composable] = []
+    for i, term in enumerate(_parse_terms(text)):
+        names = {
+            "word": sql.Placeholder(f"word{i}"),
+            "year": sql.Placeholder(f"year{i}"),
+            "max_edits": sql.Placeholder(f"max_edits{i}"),
+        }
+        matches = []
+        if term.year is not None:
+            matches.append(_IN_YEAR)
+            params[f"year{i}"] = term.year
+        if term.word is not None:
+            matches.append(_CONTAINS_WORD)
+            params[f"word{i}"] = term.word
+            if max_edits := _max_edits(term.word):
+                params[f"max_edits{i}"] = max_edits
+                matches.append("(" + _EDITS + ") <= {max_edits}")
+                edits.append(
+                    sql.SQL(
+                        "CASE WHEN " + _CONTAINS_WORD + " THEN 0 ELSE (" + _EDITS + ") END"
+                    ).format(**names)
+                )
+        conditions.append(sql.SQL("(" + " OR ".join(matches) + ")").format(**names))
+    if not edits:
+        return []
+    query = sql.SQL(
+        "SELECT " + EVENT_COLUMNS + " FROM events WHERE {where}"
+        " ORDER BY {edits}, sitelinks DESC, wikidata_id LIMIT %(limit)s"
+    ).format(where=sql.SQL(" AND ").join(conditions), edits=sql.SQL(" + ").join(edits))
     with conn.cursor(row_factory=dict_row) as cursor:
         cursor.execute(query, params)
         return cursor.fetchall()

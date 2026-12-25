@@ -100,7 +100,12 @@ response also carries a readable `display` date.
   - `q`: words in the event's name, in any order, ignoring case, accents and dash style
     (`maipu` finds Maipú). Every word must match, and may match inside a longer word, but
     names where they all match the start of a word come first. Events with no English name
-    are found only by the other filters.
+    are found only by a year or the other filters.
+    - Years work too: `waterloo 1815`, `cannae 216 bce`, or just `1066`. A number without
+      an era counts as a year when it has 3 or 4 digits, and may also be part of the name.
+    - When nothing matches, words of 4 or 5 letters may have one letter wrong and longer
+      ones two (`watreloo` finds Waterloo). Those results have `approximate: true`, come
+      closest first, and are a single page.
   - `from_year`, `to_year`: events whose possible years overlap this period, so a
     "19th century" event (1801 to 1900) is found by any of those years. Either side
     may be left open.
@@ -147,7 +152,8 @@ time of the query's top plan node with and without the index (`migrations/003`):
 | GIN on `countries` | rare countries | `country=Peru` (72 rows) | 3.7 ms | 0.4 ms |
 
 A text search sorts everything it matches, so the broadest word is the slowest: `q=battle`
-(4,373 rows) takes 25 ms.
+(4,373 rows) takes 25 ms. Looking for the closest names compares every name, with no index:
+about 100 to 200 ms per request, only when nothing else matched.
 
 For common filters (a busy period, `Europe`, `Japan`) the planner walks the ranking
 index and filters as it goes, which is faster than either filter index. `regions` has no

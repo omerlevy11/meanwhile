@@ -87,7 +87,10 @@ def search_events(
     q: Annotated[
         str | None,
         Query(
-            min_length=1, max_length=200, pattern=NO_NUL, description="Text in the event's name."
+            min_length=1,
+            max_length=200,
+            pattern=NO_NUL,
+            description="Words in the event's name, and years, like: waterloo 1815.",
         ),
     ] = None,
     from_year: Annotated[int | None, Query(description=YEAR_HELP)] = None,
@@ -99,7 +102,8 @@ def search_events(
 ) -> SearchResults:
     """Events matching all given filters, most notable first.
 
-    The period filter matches every event whose possible years overlap it.
+    The period filter matches every event whose possible years overlap it. If no name
+    matches `q`, the closest names are returned as a single page, marked `approximate`.
     """
     if from_year is not None and to_year is not None and from_year > to_year:
         raise HTTPException(status_code=422, detail="from_year must not be after to_year")
@@ -113,9 +117,22 @@ def search_events(
         limit=limit + 1,  # one extra row says whether there is a next page
         offset=offset,
     )
+    approximate = False
+    if q is not None and not rows and offset == 0:
+        rows = queries.similar_events(
+            conn,
+            text=q,
+            from_year=from_year,
+            to_year=to_year,
+            region=region,
+            country=country,
+            limit=limit,
+        )
+        approximate = bool(rows)
     return SearchResults(
         events=[event_from_row(row) for row in rows[:limit]],
         next_offset=offset + limit if len(rows) > limit else None,
+        approximate=approximate,
     )
 
 
