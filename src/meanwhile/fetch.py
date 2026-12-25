@@ -97,6 +97,8 @@ EVENT_TYPES: tuple[EventType, ...] = (
     _major("protest", "Q273120"),
     _major("reform", "Q900406"),
     _major("historical event", "Q13418847"),
+    # Peace treaties, pacts and conventions. Not lasting: the event is the signing.
+    EventType("treaty", "Q131569", limit=2500, subclasses=True, min_sitelinks=20),
 )
 
 # Famous events the types above miss. Listing their types instead would also bring in every
@@ -217,27 +219,18 @@ FAMOUS_EVENTS: tuple[EventType, ...] = (
         point="P577",  # publication
     ),
     _famous("document", "Q187152"),  # Balfour Declaration
-    _famous(
-        "treaty",
-        "Q154577",  # Peace of Augsburg
-        "Q150995",  # Peace of Westphalia
-        "Q217450",  # Treaty of Paris (1783)
-        "Q238262",  # Treaty of Nanjing
-        "Q122371",  # Treaty of Brest-Litovsk
-        "Q8736",  # Treaty of Versailles (1919)
-        "Q193258",  # Treaty of Lausanne
-        "Q130796",  # Molotov-Ribbentrop Pact
-        "Q171328",  # Charter of the United Nations
-        "Q877399",  # North Atlantic Treaty
-        "Q167457",  # Treaty of Rome
-        "Q309204",  # Camp David Accords
-        "Q1129412",  # Egypt-Israel peace treaty
-        "Q11146",  # Maastricht Treaty
-        "Q17013132",  # Oslo Accords
-        "Q620988",  # Israel-Jordan peace treaty
-        "Q190315",  # Dayton Agreement
-        "Q208958",  # Good Friday Agreement
-    ),
+    _famous("treaty", "Q17013132"),  # Oslo Accords
+)
+
+# Found by the types above, but wrong or already in the data. Wikidata gives the first three
+# the day they took effect, years after they were signed.
+SKIPPED_ITEMS = frozenset(
+    {
+        "Q743306",  # Convention on the Elimination of All Forms of Racial Discrimination
+        "Q1545599",  # Convention on Standards of Training for Seafarers
+        "Q1963613",  # Nagoya Protocol
+        "Q290712",  # Statute of the Council of Europe: the same as Treaty of London (Q21056462)
+    }
 )
 
 WORLD_WARS = ("Q361", "Q362")
@@ -462,7 +455,8 @@ def fetch_all(
             if not rows:
                 break
             for record in merge_bindings(rows, event_type.name, event_type.lasting):
-                records.setdefault(record["qid"], record)
+                if record["qid"] not in SKIPPED_ITEMS:
+                    records.setdefault(record["qid"], record)
     return list(records.values())
 
 
