@@ -5,11 +5,12 @@ import pytest
 
 from meanwhile.__main__ import main
 from tests.conftest import TEST_DATABASE_URL
+from tests.factories import person, write_jsonl
 
 
 def reset() -> None:
     with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
-        conn.execute("DROP TABLE IF EXISTS events, schema_migrations")
+        conn.execute("DROP TABLE IF EXISTS event_people, people, events, schema_migrations")
         conn.execute("DROP TYPE IF EXISTS date_precision, calendar_model")
 
 
@@ -30,6 +31,7 @@ def test_migrate_command_applies_and_commits(monkeypatch: pytest.MonkeyPatch) ->
             "005_search_text.sql",
             "006_typo_distance.sql",
             "007_event_aliases.sql",
+            "008_people.sql",
         ]
     finally:
         reset()
@@ -86,14 +88,17 @@ def test_import_command_migrates_and_loads_snapshot(
         '"start": {"time": "-0215-07-29T00:00:00Z", "precision": 11, "calendar": null}}\n',
         encoding="utf-8",
     )
+    people = write_jsonl(tmp_path / "people.jsonl", [person()])
     reset()
 
     try:
         assert main(["import", str(snapshot)]) == 0
-        assert main(["import", str(snapshot)]) == 0
+        assert main(["import", str(snapshot), "--people", str(people)]) == 0
 
         with psycopg.connect(TEST_DATABASE_URL) as conn:
             rows = conn.execute("SELECT wikidata_id, start_year FROM events").fetchall()
+            links = conn.execute("SELECT event_id, person_id FROM event_people").fetchall()
         assert rows == [("Q179591", -215)]
+        assert links == [("Q179591", "Q36456")]
     finally:
         reset()

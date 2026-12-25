@@ -1,7 +1,7 @@
 """Builders for snapshot records and an API client over a rolled-back connection."""
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from meanwhile.app import app, get_conn
 from meanwhile.db import migrate
-from meanwhile.importer import import_snapshot
+from meanwhile.importer import import_people, import_snapshot
 
 JULIAN = "http://www.wikidata.org/entity/Q1985786"
 
@@ -34,14 +34,33 @@ def record(**overrides: Any) -> dict[str, Any]:
     return base
 
 
+def person(**overrides: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "qid": "Q36456",
+        "name": "Hannibal",
+        "aliases": ["Hannibal Barca"],
+        "sitelinks": 150,
+        "events": ["Q179591"],
+    }
+    base.update(overrides)
+    return base
+
+
+def write_jsonl(path: Path, records: Sequence[dict[str, Any]]) -> Path:
+    path.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    return path
+
+
 @contextmanager
 def api_client(
-    conn: psycopg.Connection, tmp_path: Path, records: list[dict[str, Any]]
+    conn: psycopg.Connection,
+    tmp_path: Path,
+    records: list[dict[str, Any]],
+    people: Sequence[dict[str, Any]] = (),
 ) -> Iterator[TestClient]:
     migrate(conn)
-    snapshot = tmp_path / "events.jsonl"
-    snapshot.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
-    import_snapshot(conn, snapshot)
+    import_snapshot(conn, write_jsonl(tmp_path / "events.jsonl", records))
+    import_people(conn, write_jsonl(tmp_path / "people.jsonl", people))
 
     def test_conn() -> Iterator[psycopg.Connection]:
         yield conn

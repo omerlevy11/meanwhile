@@ -10,7 +10,7 @@ import psycopg
 
 from meanwhile.db import migrate
 from meanwhile.fetch import EVENT_TYPES, fetch_aliases, fetch_all, write_snapshot
-from meanwhile.importer import import_snapshot
+from meanwhile.importer import import_people, import_snapshot
 from meanwhile.people import fetch_people, write_people
 
 
@@ -29,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
         "import", help="apply migrations, then upsert a snapshot into the database"
     )
     load.add_argument("snapshot", type=Path, help="JSONL file to load, e.g. data/events.jsonl")
+    load.add_argument("--people", type=Path, help="also load who led in them: data/people.jsonl")
     args = parser.parse_args(argv)
 
     if args.command == "migrate":
@@ -51,8 +52,11 @@ def main(argv: list[str] | None = None) -> int:
             migrate(conn)
             conn.commit()  # a migration's table locks must not block readers during the import
             result = import_snapshot(conn, args.snapshot)
+            loaded = import_people(conn, args.people) if args.people else None
             conn.commit()
         print(f"imported {result.imported} events, skipped {result.skipped} undatable")
+        if loaded is not None:
+            print(f"imported {loaded} people")
     return 0
 
 

@@ -63,7 +63,7 @@ def test_results_use_the_event_shape(client: TestClient) -> None:
     body = client.get("/events", params={"q": "cannae"}).json()
 
     assert body["next_offset"] is None
-    assert body["events"] == [client.get("/events/Q179591").json()]
+    assert body["events"] == [client.get("/events/Q179591").json() | {"matched_people": []}]
 
 
 def test_text_search_is_case_insensitive_substring_of_label(client: TestClient) -> None:

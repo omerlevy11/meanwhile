@@ -48,8 +48,15 @@ class Event(BaseModel):
     source: Source
 
 
+class FoundEvent(Event):
+    matched_people: list[str] = Field(
+        description="People who led in the event and match the searched text, most notable "
+        "first. Empty when only the event's own name matches."
+    )
+
+
 class SearchResults(BaseModel):
-    events: list[Event]
+    events: list[FoundEvent]
     next_offset: int | None = Field(
         description="Offset of the next page, or null when this is the last page."
     )
@@ -140,6 +147,10 @@ def event_from_row(row: dict[str, Any]) -> Event:
             wikipedia_url=row["wikipedia_url"],
         ),
     )
+
+
+def found_event_from_row(row: dict[str, Any]) -> FoundEvent:
+    return FoundEvent(**dict(event_from_row(row)), matched_people=row["matched_people"])
 
 
 def map_feature(row: dict[str, Any]) -> dict[str, Any]:

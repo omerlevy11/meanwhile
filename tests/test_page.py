@@ -48,6 +48,13 @@ def test_search_can_be_narrowed_by_country_and_years(client: TestClient) -> None
     assert "/countries" in page
 
 
+def test_suggestions_say_which_person_matched(client: TestClient) -> None:
+    page = client.get("/").text
+
+    assert "matched_people" in page
+    assert "events or people" in page
+
+
 def test_page_never_injects_data_as_html(client: TestClient) -> None:
     # Labels come from Wikidata; the page must only ever set them as text.
     assert "innerHTML" not in client.get("/").text

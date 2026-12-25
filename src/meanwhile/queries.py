@@ -39,6 +39,10 @@ _CONTAINS_WORD = _SEARCHED_TEXT + " LIKE '%%' || " + _ESCAPED_LIKE + " || '%%'"
 _STARTS_WORD = _SEARCHED_TEXT + r" ~ ('\m' || " + _ESCAPED_REGEX + ")"
 _IS_WORD = _SEARCHED_TEXT + r" ~ ('\m' || " + _ESCAPED_REGEX + r" || '\M')"
 _SHORT_WORD = 3  # letters; a word this short starts too many others to say much
+# People match only from the start of a word: inside words, "ali" would match thousands.
+_NAMES_PERSON = r"people.searched_text ~ ('\m' || " + _ESCAPED_REGEX + ")"
+_IN_ONE_NAME = r"one_name ~ ('\m' || " + _ESCAPED_REGEX + ")"
+_IN_OWN_NAME = r"search_text(people.name) ~ ('\m' || " + _ESCAPED_REGEX + ")"
 _IN_YEAR = "(earliest_year <= {year} AND latest_year >= {year})"
 _DATED_TO_YEAR = "(earliest_year = {year} OR latest_year = {year})"
 
@@ -118,6 +122,63 @@ def _filters(
     return conditions, params
 
 
+def _any(conditions: list[str]) -> sql.SQL:
+    return sql.SQL("(" + " OR ".join(conditions) + ")")
+
+
+def _all(conditions: list[sql.Composable]) -> sql.Composable:
+    return sql.SQL(" AND ").join(conditions) if conditions else sql.SQL("TRUE")
+
+
+# An event matches by its own name, or through one person who led in it: each word is then
+# in the event's name or in one of that person's names, so "napoleon waterloo" works, and
+# George III (George William Frederick) isn't "frederick the great". The order is:
+# - the start of words in the event's name (see search_events), or a person called exactly
+#   what was typed (Napoleon, but not Napoleon III)
+# - all the words in the name a person is best known by
+# - any other match through a person (Omar Nelson Bradley)
+# - inside a word of the event's name
+_CALLED_EXACTLY = (
+    "(search_text(%(whole_name)s) = ANY (string_to_array(people.searched_text, E'\\n')))"
+)
+_SEARCH_WITH_PEOPLE = f"""
+WITH led AS (
+    SELECT events.wikidata_id,
+           bool_or({_CALLED_EXACTLY}) AS called_exactly,
+           bool_or(COALESCE({{known_as}}, FALSE)) AS known_as,
+           array_agg(
+               people.name
+               ORDER BY {_CALLED_EXACTLY} DESC, COALESCE({{known_as}}, FALSE) DESC,
+                        people.sitelinks DESC, people.wikidata_id
+           ) AS names
+    FROM people
+    JOIN event_people ON event_people.person_id = people.wikidata_id
+    JOIN events ON events.wikidata_id = event_people.event_id
+    WHERE ({{names_person}}) AND EXISTS (
+        SELECT FROM regexp_split_to_table(people.searched_text, '\n') AS one_name
+        WHERE {{by_person}}
+    )
+    GROUP BY events.wikidata_id
+), found AS (
+    SELECT wikidata_id FROM events WHERE {{by_name}}
+    UNION
+    SELECT wikidata_id FROM led
+)
+SELECT {EVENT_COLUMNS},
+       CASE WHEN led.names IS NULL OR ({{by_name}} AND NOT led.called_exactly)
+            THEN '{{{{}}}}' ELSE led.names END AS matched_people
+FROM events JOIN found USING (wikidata_id) LEFT JOIN led USING (wikidata_id)
+WHERE {{filters}}
+ORDER BY COALESCE({{by_name}} AND {{short_words}}, FALSE) DESC,
+         CASE WHEN {{best}} OR led.called_exactly THEN 1
+              WHEN led.known_as THEN 2
+              WHEN led.names IS NOT NULL THEN 3
+              ELSE 4 END,
+         sitelinks DESC, wikidata_id
+LIMIT %(limit)s OFFSET %(offset)s
+"""
+
+
 def search_events(
     conn: psycopg.Connection,
     *,
@@ -132,47 +193,66 @@ def search_events(
     """Events matching every given filter, most notable (most sitelinks) first.
 
     Text matches events whose names (the label and the alternative names) contain each of
-    its words, in any order; a year in it matches events that could be from that year.
+    its words, in any order, and events led by a person of that name, who is listed in
+    `matched_people`; a year in it matches events that could be from that year.
     Events where every word matches the start of a word, and events dated to that very year,
     come first, so "acre" finds Acre before a massacre. Before those come events with the
-    short words as whole words, so "wwi" finds World War I before WWII.
+    short words as whole words, so "wwi" finds World War I before WWII. For the order of
+    events found through a person, see _SEARCH_WITH_PEOPLE.
     A period matches every event whose possible years overlap it, so imprecise
     dates ("19th century") are found by any year they could be.
     Only the filters that were given go into the SQL, so each query gets a plan
     for the conditions it actually has.
     """
-    conditions, params = _filters(
-        from_year=from_year, to_year=to_year, region=region, country=country
-    )
+    filters, params = _filters(from_year=from_year, to_year=to_year, region=region, country=country)
     params |= {"limit": limit, "offset": offset}
+    by_name: list[sql.Composable] = []
     best: list[sql.Composable] = []
     short_words: list[sql.Composable] = []
-    for i, term in enumerate(_parse_terms(text or "")):
-        matches, best_matches = [], []
+    by_person: list[sql.Composable] = []
+    known_as: list[sql.Composable] = []
+    names_person: list[sql.Composable] = []
+    terms = _parse_terms(text or "")
+    for i, term in enumerate(terms):
+        matches, best_matches, person_matches, known_matches = [], [], [], []
         names = {"word": sql.Placeholder(f"word{i}"), "year": sql.Placeholder(f"year{i}")}
         if term.word is not None:
             matches.append(_CONTAINS_WORD)
             best_matches.append(_STARTS_WORD)
+            person_matches.append(_IN_ONE_NAME)
+            known_matches.append(_IN_OWN_NAME)
+            names_person.append(sql.SQL(_NAMES_PERSON).format(**names))
             params[f"word{i}"] = term.word
         if term.year is not None:
             matches.append(_IN_YEAR)
             best_matches.append(_DATED_TO_YEAR)
+            known_matches.append(_IN_YEAR)
             params[f"year{i}"] = term.year
-        conditions.append(sql.SQL("(" + " OR ".join(matches) + ")").format(**names))
-        best.append(sql.SQL("(" + " OR ".join(best_matches) + ")").format(**names))
+        by_name.append(_any(matches).format(**names))
+        best.append(_any(best_matches).format(**names))
+        by_person.append(_any(matches + person_matches).format(**names))
+        known_as.append(_any(known_matches).format(**names))
         if term.word is not None and term.year is None and len(term.word) <= _SHORT_WORD:
             short_words.append(sql.SQL(_IS_WORD).format(**names))
-    where = sql.SQL(" AND ").join(conditions) if conditions else sql.SQL("TRUE")
-    rank = sql.SQL("").join(
-        sql.SQL("({}) DESC, ").format(sql.SQL(" AND ").join(group))
-        for group in (short_words, best)
-        if group
-    )
-    query = sql.SQL(
-        "SELECT " + EVENT_COLUMNS + " FROM events WHERE {where}"
-        " ORDER BY {rank}sitelinks DESC, wikidata_id"
-        " LIMIT %(limit)s OFFSET %(offset)s"
-    ).format(where=where, rank=rank)
+    params["whole_name"] = " ".join(term.word for term in terms if term.word and not term.year)
+    if names_person:
+        query = sql.SQL(_SEARCH_WITH_PEOPLE).format(
+            by_person=_all(by_person),
+            known_as=_all(known_as),
+            names_person=sql.SQL(" OR ").join(names_person),
+            by_name=_all(by_name),
+            filters=_all(filters),
+            short_words=_all(short_words) if short_words else sql.SQL("FALSE"),
+            best=_all(best),
+        )
+    else:
+        rank = sql.SQL("({}) DESC, ").format(_all(best)) if best else sql.SQL("")
+        query = sql.SQL(
+            "SELECT " + EVENT_COLUMNS + ", '{{}}'::text[] AS matched_people"
+            " FROM events WHERE {where}"
+            " ORDER BY {rank}sitelinks DESC, wikidata_id"
+            " LIMIT %(limit)s OFFSET %(offset)s"
+        ).format(where=_all(filters + by_name), rank=rank)
     with conn.cursor(row_factory=dict_row) as cursor:
         cursor.execute(query, params)
         return cursor.fetchall()
@@ -222,7 +302,7 @@ def similar_events(
     if not edits:
         return []
     query = sql.SQL(
-        "SELECT " + EVENT_COLUMNS + " FROM events WHERE {where}"
+        "SELECT " + EVENT_COLUMNS + ", '{{}}'::text[] AS matched_people FROM events WHERE {where}"
         " ORDER BY {edits}, sitelinks DESC, wikidata_id LIMIT %(limit)s"
     ).format(where=sql.SQL(" AND ").join(conditions), edits=sql.SQL(" + ").join(edits))
     with conn.cursor(row_factory=dict_row) as cursor:
