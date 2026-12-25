@@ -108,3 +108,52 @@ def test_form_controls_are_big_enough_for_phones(client: TestClient) -> None:
     assert touch
     assert "font-size: max(16px, 1em)" in touch.group(1)
     assert "min-height: 44px" in touch.group(1)
+
+
+@pytest.mark.parametrize("path", ["/", "/map"])
+def test_pages_can_be_added_to_a_phones_home_screen(client: TestClient, path: str) -> None:
+    page = client.get(path).text
+
+    assert '<link rel="manifest" href="/static/manifest.webmanifest">' in page
+    assert '<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">' in page
+    assert '<link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">' in page
+    assert '<meta name="apple-mobile-web-app-title" content="Meanwhile">' in page
+    assert '<meta name="theme-color" content="#0e1626">' in page
+    # Without viewport-fit=cover the safe-area insets around the notch are all zero.
+    assert "viewport-fit=cover" in page
+
+
+def test_manifest_opens_the_site_like_an_app(client: TestClient) -> None:
+    response = client.get("/static/manifest.webmanifest")
+
+    assert response.headers["content-type"].startswith("application/manifest+json")
+    manifest = response.json()
+    assert manifest["name"] == "Meanwhile"
+    assert manifest["display"] == "standalone"
+    assert (manifest["start_url"], manifest["scope"]) == ("/", "/")
+    for icon in manifest["icons"]:
+        assert _png_size(client, icon["src"]) == icon["sizes"]
+
+
+def test_apple_touch_icon_is_an_opaque_180_pixel_square(client: TestClient) -> None:
+    path = "/static/icons/apple-touch-icon.png"
+
+    assert _png_size(client, path) == "180x180"
+    # Color type 2 is RGB with no alpha: iOS paints transparent pixels black.
+    assert client.get(path).content[25] == 2
+
+
+def test_region_buttons_and_filters_have_a_place_on_phones(client: TestClient) -> None:
+    page = client.get("/").text
+
+    assert re.search(r'<button[^>]*id="filters-toggle"[^>]*aria-expanded="false"', page)
+    assert re.search(r'<nav id="region-nav"[^>]*aria-label="', page)
+
+
+def _png_size(client: TestClient, path: str) -> str:
+    response = client.get(path)
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+    assert response.content.startswith(b"\x89PNG")
+    width, height = (int.from_bytes(response.content[i : i + 4], "big") for i in (16, 20))
+    return f"{width}x{height}"

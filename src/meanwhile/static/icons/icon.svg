@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Meanwhile</title>
+  <rect width="512" height="512" fill="#0e1626"/>
+  <g transform="translate(256 256) scale(1.1) translate(-256 -256)">
+    <!-- The site's map in one picture: a moment (brass) and what else was happening elsewhere. -->
+    <circle cx="256" cy="256" r="176" fill="#22335a"/>
+    <g fill="none" stroke="#3a4f80" stroke-width="8">
+      <ellipse cx="256" cy="256" rx="78" ry="176"/>
+      <path d="M80 256H432"/>
+    </g>
+    <g fill="none" stroke-width="20" stroke-linecap="round">
+      <path d="M222 196C150 176 108 224 112 306" stroke="#63c99b"/>
+      <path d="M222 196C268 222 284 292 262 384" stroke="#f0a35e"/>
+      <path d="M222 196C300 120 400 170 400 282" stroke="#ef6f6c"/>
+    </g>
+    <g stroke="#0e1626" stroke-width="10">
+      <circle cx="112" cy="312" r="33" fill="#63c99b"/>
+      <circle cx="260" cy="388" r="33" fill="#f0a35e"/>
+      <circle cx="400" cy="288" r="33" fill="#ef6f6c"/>
+      <circle cx="222" cy="196" r="56" fill="#e2b04a"/>
+    </g>
+  </g>
+</svg>
