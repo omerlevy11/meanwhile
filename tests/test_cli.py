@@ -29,6 +29,7 @@ def test_migrate_command_applies_and_commits(monkeypatch: pytest.MonkeyPatch) ->
             "004_map_index.sql",
             "005_search_text.sql",
             "006_typo_distance.sql",
+            "007_event_aliases.sql",
         ]
     finally:
         reset()
@@ -47,12 +48,13 @@ def test_fetch_command_writes_snapshot(monkeypatch: pytest.MonkeyPatch, tmp_path
         "fetch_all",
         lambda event_types: [{"qid": "Q179591", "label": "Battle of Cannae"}],
     )
+    monkeypatch.setattr(cli, "fetch_aliases", lambda records: records[0].update(aliases=["X"]))
     target = tmp_path / "events.jsonl"
 
     assert main(["fetch", str(target)]) == 0
 
     assert target.read_text(encoding="utf-8") == (
-        '{"label": "Battle of Cannae", "qid": "Q179591"}\n'
+        '{"aliases": ["X"], "label": "Battle of Cannae", "qid": "Q179591"}\n'
     )
 
 
