@@ -69,8 +69,10 @@
   .connection h4 { margin: 0 0 6px; color: var(--brass); font: 600 1rem/1.35 var(--sans); }
   .connection ol { list-style: none; margin: 0; padding: 0; }
   .connection li { position: relative; padding: 7px 0; }
-  .connection li a { font-weight: 600; }
+  .connection li > a { font-weight: 600; }
   .connection .when { color: var(--muted); font-size: .93rem; }
+  .connection .quote { margin: 6px 0 0; font-size: .93rem; line-height: 1.45; overflow-wrap: anywhere; }
+  .connection .quote a { color: var(--muted); }
   /* What came before and after reads down a line, with this event marked on it. */
   .connection .timeline li { padding-left: 24px; }
   .connection .timeline li::before { content: ""; position: absolute; left: 0; top: 14px; width: 10px; height: 10px;
@@ -133,8 +135,9 @@
     #connection-groups { gap: 12px; }
     .connection li { padding: 9px 0; }
     /* As in the lists below, the whole row opens the event. */
-    .connection li a { display: block; text-decoration: none; }
-    .connection li a::after { content: ""; position: absolute; inset: 0; }
+    .connection li > a { display: block; text-decoration: none; }
+    .connection li > a::after { content: ""; position: absolute; inset: 0; }
+    .connection .quote a { position: relative; z-index: 1; display: inline-block; padding: 4px 0; } /* above the row's link */
     #meanwhile-status { margin: 0; min-height: 0; }
     #meanwhile-status:not(:empty) { margin-top: 16px; }
 
@@ -241,10 +244,10 @@
   © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Dates are never shown
   more precisely than the source gives them. Days before 15 October 1582 are usually in the Julian
   calendar, as in history books, and later ones in the Gregorian. Unknown names and places
-  are shown as unknown. Explanations are introductions of
+  are shown as unknown. Explanations, and the sentences quoted for causes and results, are from
   <a href="https://en.wikipedia.org/">Wikipedia</a> articles, under
-  <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Your browser loads them from
-  Wikipedia, the map tiles from OpenStreetMap and the fonts from Google Fonts.</p>
+  <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Your browser loads the explanations
+  from Wikipedia, the map tiles from OpenStreetMap and the fonts from Google Fonts.</p>
 </footer>
 
 <script src="/static/vendor/leaflet/leaflet.js"></script>
@@ -527,6 +530,12 @@ function eventLink(event) {
 function connectedItem(event) {
   const item = el("li");
   item.append(eventLink(event), el("div", event.date.display, { class: "when" }));
+  if (event.quote) {
+    // The sentence that states a cause or a result, with a link to its article.
+    const quote = el("p", `“${event.quote.text}” `, { class: "quote" });
+    quote.append(el("a", `Wikipedia, ${event.quote.article}`, { href: event.quote.url }));
+    item.append(quote);
+  }
   return item;
 }
 

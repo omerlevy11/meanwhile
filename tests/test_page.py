@@ -61,6 +61,12 @@ def test_connected_events_come_between_the_event_and_its_meanwhile(client: TestC
     assert "/connections" in page
 
 
+def test_causes_and_results_show_the_sentence_that_states_them(client: TestClient) -> None:
+    page = client.get("/").text
+    assert "event.quote" in page
+    assert 'class: "quote"' in page
+
+
 def test_page_never_injects_data_as_html(client: TestClient) -> None:
     # Labels come from Wikidata; the page must only ever set them as text.
     assert "innerHTML" not in client.get("/").text
