@@ -239,9 +239,12 @@ function el(tag, text, attrs = {}) {
 }
 
 const eventName = (event) => event.label ?? `Unnamed event (${event.id})`;
+// The first few of World War II's hundred countries, by alphabet, would say little. A single
+// region says less than they do.
+const showsRegions = ({ countries, regions }) => !countries.length || (countries.length > 10 && regions.length > 1);
 function placeText(event, max = 4) {
   const { countries } = event;
-  if (!countries.length) return event.regions.join(", ") || "Place unknown";
+  if (showsRegions(event)) return event.regions.join(", ") || "Place unknown";
   if (countries.length <= max) return countries.join(", ");
   return `${countries.slice(0, max - 1).join(", ")} and ${countries.length - max + 1} more`;
 }
@@ -462,7 +465,7 @@ async function search({ typing = false } = {}) {
 function renderEvent(event) {
   $("event-title").textContent = eventName(event);
   $("event-when").textContent = event.date.display;
-  const regions = event.countries.length && event.regions.length ? ` (${event.regions.join(", ")})` : "";
+  const regions = !showsRegions(event) && event.regions.length ? ` (${event.regions.join(", ")})` : "";
   $("event-where").textContent = placeText(event) + regions + (event.location ? "" : ". No map location.");
   const source = $("event-source");
   source.replaceChildren("Sources: ", el("a", "Wikidata", { href: event.source.wikidata_url }));
