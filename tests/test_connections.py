@@ -22,8 +22,14 @@ BATTLE = event("Q3", 1815)
 LATER = event("Q4", 1820)
 
 
+FRANCE = "Q142"
+
+
 def connect(events: list[dict[str, Any]], *statements: tuple[str, str, str]) -> list[Any]:
-    """Fetch from a stand-in for Wikidata that holds just these statements."""
+    """Fetch from a stand-in for Wikidata that holds just these statements.
+
+    It leaves France out only when the query leaves countries out.
+    """
 
     def fake_run(query: str) -> list[dict[str, Any]]:
         items = set(re.findall(r"wd:(Q\d+)", query))
@@ -37,6 +43,7 @@ def connect(events: list[dict[str, Any]], *statements: tuple[str, str, str]) -> 
             }
             for e, p, other in statements
             if e in items and p in properties
+            if not (other == FRANCE and "FILTER NOT EXISTS" in query and "wd:Q6256" in query)
         ]
 
     return [(c["kind"], c["from"], c["to"]) for c in fetch_connections(events, fake_run)]
@@ -76,6 +83,12 @@ def test_connections_to_unknown_events_and_to_itself_are_dropped() -> None:
 def test_part_of_reaches_through_an_item_that_is_not_in_the_data() -> None:
     statements = [("Q3", "P361", "Q98"), ("Q98", "P361", "Q99"), ("Q99", "P361", "Q1")]
     assert connect([WAR, BATTLE], *statements) == [("part_of", "Q3", "Q1")]
+
+
+def test_part_of_does_not_reach_through_a_country() -> None:
+    # A border of France isn't a part of the treaties that France is a part of.
+    statements = [("Q3", "P361", "Q98"), ("Q98", "P361", FRANCE), ("Q1", "P527", FRANCE)]
+    assert connect([WAR, BATTLE], *statements) == []
 
 
 def test_only_the_closest_whole_is_kept() -> None:
