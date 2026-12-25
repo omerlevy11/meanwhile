@@ -26,6 +26,10 @@ RECORDS = [
     event("Q30", 1900, label=None),
     event("Q31", 1810, label="Same year as the war"),
     event("Q32", 1790, label="Event Q10"),  # another event of the same name
+    event("Q40", 1900, label="Battle of Guam"),
+    *[event(f"Q{n}", 1861 + n, label="Battle of guam") for n in range(41, 46)],  # 1902 to 1906
+    event("Q50", 1825, label="Civil War"),
+    event("Q51", 1830, label="Civil War"),  # a result of the other one
 ]
 QUOTE = "Event Q1 led to Event Q2."
 
@@ -33,7 +37,7 @@ QUOTE = "Event Q1 led to Event Q2."
 @pytest.fixture
 def client(conn: psycopg.Connection, tmp_path: Path) -> Iterator[TestClient]:
     with api_client(conn, tmp_path, RECORDS) as test_client:
-        links = [("Q2", "Q3"), ("Q2", "Q4")]
+        links = [("Q2", "Q3"), ("Q2", "Q4"), ("Q50", "Q51")]
         connections = [{"kind": "cause", "from": a, "to": b} for a, b in links]
         import_connections(conn, write_jsonl(tmp_path / "connections.jsonl", connections))
         cause = {"cause": "Q1", "effect": "Q2", "article": "Event Q2", "quote": QUOTE}
@@ -98,6 +102,17 @@ def test_options_have_different_names(client: TestClient) -> None:
         for question in quiz(client, "Q2"):
             names = [option["text"] for option in question["options"]]
             assert len(set(names)) == 4
+
+
+def test_dates_of_events_of_the_same_name_are_not_wrong_options(client: TestClient) -> None:
+    for _ in range(20):
+        for question in quiz(client, "Q40"):
+            options = {option["text"] for option in question["options"]}
+            assert not options & {str(year) for year in range(1902, 1907)}
+
+
+def test_result_of_the_same_name_is_not_asked_for(client: TestClient) -> None:
+    assert [question["kind"] for question in quiz(client, "Q50")] == ["date"]
 
 
 def test_every_event_is_asked_about_before_any_is_asked_about_twice(client: TestClient) -> None:

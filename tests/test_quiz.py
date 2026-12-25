@@ -104,8 +104,30 @@ def test_long_events_are_asked_for_their_beginning() -> None:
     assert ask(event(1815)).prompt == "When did it happen?"
 
 
-def test_war_without_a_known_end_is_asked_for_its_beginning() -> None:
-    assert ask(event(2014, event_type="war")).prompt == "When did it begin?"
+@pytest.mark.parametrize("event_type", ["war", "revolution", "siege", "genocide"])
+def test_what_may_have_lasted_is_asked_for_its_beginning(event_type: str) -> None:
+    # Without a known end, a later year could be a year when it was still going on.
+    assert ask(event(2014, event_type=event_type)).prompt == "When did it begin?"
+
+
+def test_no_date_question_when_the_only_date_may_be_the_end() -> None:
+    # Wikidata dates the Cuban Revolution to 1959 and describes it as starting in 1953.
+    description = "revolution starting in 1953, culminating in 1959"
+    cuban = event(1959, event_type="revolution", description=description)
+    assert date_question(cuban, random.Random(0), this_year=THIS_YEAR) is None
+    assert ask(event(1953, event_type="revolution", description=description))
+
+
+def test_dates_of_other_events_of_the_same_name_are_not_wrong_options() -> None:
+    for seed in range(100):
+        question = date_question(
+            event(1941, label="Battle of Guam"),
+            random.Random(seed),
+            this_year=THIS_YEAR,
+            namesakes=[(1944, 1944), (1936, 1938)],
+        )
+        assert question is not None
+        assert not {"1944", "1936", "1937", "1938"} & set(texts(question))
 
 
 @pytest.mark.parametrize(
@@ -114,6 +136,26 @@ def test_war_without_a_known_end_is_asked_for_its_beginning() -> None:
 )
 def test_no_date_question_when_the_name_gives_it_away(label: str) -> None:
     assert date_question(event(1755, label=label), random.Random(0), this_year=THIS_YEAR) is None
+
+
+@pytest.mark.parametrize(
+    ("label", "year", "end_year"),
+    [
+        ("62 Pompeii earthquake", 62, None),
+        ("92 BC Levant earthquake", -91, None),
+        ("Roman–Parthian War of 58–63", 58, 63),
+    ],
+)
+def test_no_date_question_when_a_short_year_is_in_the_name(
+    label: str, year: int, end_year: int | None
+) -> None:
+    precision = "year" if end_year else None
+    asked = event(year, label=label, end_year=end_year, end_precision=precision)
+    assert date_question(asked, random.Random(0), this_year=THIS_YEAR) is None
+
+
+def test_another_number_in_the_name_gives_nothing_away() -> None:
+    assert ask(event(1982, label="Operation Dawn 5"))
 
 
 def test_no_date_question_for_an_event_dated_only_to_a_millennium() -> None:

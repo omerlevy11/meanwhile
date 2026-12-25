@@ -129,6 +129,9 @@ const MOST_EVENTS = 100; // the most the server takes at once
 let questions = [];
 let position = 0;
 let missed = [];
+let quizRequest = 0; // bumped by anything that makes a quiz still loading unwanted
+let openedAt = -Infinity;
+const DOUBLE_TAP_MS = 400;
 
 function el(tag, text, attrs = {}) {
   const node = document.createElement(tag);
@@ -143,6 +146,7 @@ const eventLink = (event) => el("a", eventName(event), { href: `/?event=${encode
 function open(section, heading) {
   for (const id of ["saved", "quiz", "score"]) $(id).hidden = id !== section;
   window.scrollTo(0, 0);
+  openedAt = performance.now();
   $(heading).focus({ preventScroll: true });
 }
 
@@ -167,6 +171,7 @@ function savedItem(event) {
   text.append(eventLink(event), el("small", event.date));
   const remove = el("button", "Remove", { type: "button", class: "plain-button", "aria-label": `Remove ${eventName(event)}` });
   remove.addEventListener("click", () => {
+    dropQuizRequest();
     savedEvents.remove(event.id);
     showList();
     $("start-status").textContent = `Removed ${eventName(event)}.`;
@@ -183,7 +188,22 @@ function sample(items, size) {
   return picked;
 }
 
+// The second tap of a double tap lands on whatever has just taken the place of the button.
+document.addEventListener("click", (e) => {
+  if (performance.now() - openedAt >= DOUBLE_TAP_MS) return;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+
+function dropQuizRequest() {
+  quizRequest += 1;
+  for (const id of ["start", "again"]) $(id).disabled = false;
+  for (const id of ["start-status", "again-status"]) $(id).textContent = "";
+}
+
 async function newQuiz(button, status) {
+  dropQuizRequest();
+  const request = quizRequest;
   const ids = sample(savedEvents.all(), MOST_EVENTS).map(({ id }) => id);
   if (!ids.length) return backToList(); // emptied in another tab
   button.disabled = true;
@@ -192,17 +212,19 @@ async function newQuiz(button, status) {
     const response = await fetch(`/quiz?${new URLSearchParams(ids.map((id) => ["event", id]))}`);
     if (!response.ok) throw new Error();
     const body = await response.json();
+    if (request !== quizRequest) return;
     status.textContent = body.questions.length ? ""
-      : "There is nothing to ask about these events: their names give the date away, and no causes or results are known. Save a few more.";
+      : "There is nothing to ask about these events: their dates are in their names or uncertain, and no causes or results are known. Save a few more.";
     if (body.questions.length) startQuiz(body.questions);
   } catch {
+    if (request !== quizRequest) return;
     status.textContent = "Could not load a quiz. Check your connection and try again.";
-  } finally {
-    button.disabled = false;
   }
+  button.disabled = false;
 }
 
 function startQuiz(asked) {
+  dropQuizRequest();
   questions = asked;
   position = 0;
   missed = [];
@@ -269,13 +291,12 @@ function showScore() {
     return item;
   }));
   $("retry").hidden = !missed.length;
-  $("again-status").textContent = "";
   open("score", "score-title");
 }
 
 function backToList() {
+  dropQuizRequest();
   showList();
-  $("start-status").textContent = "";
   open("saved", "saved-title");
 }
 

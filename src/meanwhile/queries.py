@@ -412,6 +412,19 @@ def named_events(conn: psycopg.Connection, ids: list[str]) -> list[dict[str, Any
         return cursor.fetchall()
 
 
+def namesakes(conn: psycopg.Connection, ids: list[str]) -> list[dict[str, Any]]:
+    """The years of other events called the same as one of these; `asked` says which."""
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(
+            "SELECT event.wikidata_id AS asked, other.earliest_year, other.latest_year"
+            " FROM events AS event JOIN events AS other"
+            " ON lower(other.label) = lower(event.label) AND other.wikidata_id <> event.wikidata_id"
+            " WHERE event.wikidata_id = ANY (%(ids)s)",
+            {"ids": ids},
+        )
+        return cursor.fetchall()
+
+
 _CAUSES_AND_RESULTS = f"""
 SELECT asked, link, quote, quote_article, {EVENT_COLUMNS}
 FROM (

@@ -180,10 +180,11 @@ response also carries a readable `display` date.
   different on every call. Each has a `prompt`, four `options` and the position of the right one
   (`answer`); every event is asked about once before any is asked about twice.
   - `date`: the year an event began, or its decade or century when no more is known. Skipped when
-    the event's name contains it.
+    the event's name contains it, or its description names an earlier year than the only one known.
+    Dates of other events of the same name are never among the wrong options.
   - `cause`, `result`: one of the event's stated causes or results, with its `quote` if there is one.
     Only events with a known cause or result get these. The wrong options are ruled out by their
-    dates: they began after the event, or were over before it.
+    dates: they began after the event, or before it for a result.
   - Events that aren't in the dataset or have no English name are left out, so `questions` can be empty.
 
 - `GET /map/events?west=&south=&east=&north=&from_year=&to_year=&limit=500`: events
