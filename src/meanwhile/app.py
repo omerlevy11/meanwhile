@@ -72,6 +72,7 @@ Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 STATIC = FilePath(__file__).parent / "static"
 PAGE = STATIC / "index.html"
 MAP_PAGE = STATIC / "map.html"
+STUDY_PAGE = STATIC / "study.html"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -85,6 +86,12 @@ def home() -> FileResponse:
 def map_page() -> FileResponse:
     """A map of events with a known location, filtered by year with a slider."""
     return FileResponse(MAP_PAGE, media_type="text/html")
+
+
+@app.get("/study", include_in_schema=False)
+def study_page() -> FileResponse:
+    """The visitor's saved events, and a quiz about them. The list stays in their browser."""
+    return FileResponse(STUDY_PAGE, media_type="text/html")
 
 
 @app.get("/health")

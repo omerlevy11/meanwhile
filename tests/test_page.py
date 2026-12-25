@@ -109,12 +109,15 @@ def test_map_page(client: TestClient) -> None:
 
 
 def test_pages_share_one_stylesheet_and_link_to_each_other(client: TestClient) -> None:
-    home, map_page = client.get("/").text, client.get("/map").text
+    paths = ("/", "/map", "/study")
 
-    for page in (home, map_page):
+    for path in paths:
+        page = client.get(path).text
         assert '<link rel="stylesheet" href="/static/site.css">' in page
-    assert 'href="/map"' in home
-    assert 'href="/"' in map_page
+        nav = re.search(r'<nav class="site-nav".*?</nav>', page, re.S)
+        assert nav
+        assert all(f'<a href="{other}"' in nav.group() for other in paths)
+        assert f'<a href="{path}" aria-current="page">' in nav.group()
     assert client.get("/static/site.css").status_code == 200
 
 
@@ -129,7 +132,7 @@ def test_form_controls_are_big_enough_for_phones(client: TestClient) -> None:
     assert "min-height: 44px" in touch.group(1)
 
 
-@pytest.mark.parametrize("path", ["/", "/map"])
+@pytest.mark.parametrize("path", ["/", "/map", "/study"])
 def test_pages_can_be_added_to_a_phones_home_screen(client: TestClient, path: str) -> None:
     page = client.get(path).text
 
@@ -195,3 +198,41 @@ def test_page_credits_wikipedias_authors_and_license(client: TestClient) -> None
 
     assert "https://creativecommons.org/licenses/by-sa/4.0/" in page
     assert "shortened" in page
+
+
+def test_event_can_be_saved_to_the_study_list(client: TestClient) -> None:
+    page = client.get("/").text
+
+    assert (
+        page.index('id="event-source"') < page.index('id="save"') < page.index('id="explanation"')
+    )
+    assert '<script src="/static/saved.js"></script>' in page
+    script = client.get("/static/saved.js")
+    assert script.status_code == 200
+    assert "localStorage" in script.text
+
+
+def test_study_page_has_the_saved_list_and_a_quiz(client: TestClient) -> None:
+    response = client.get("/study")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    page = response.text
+    assert "<title>Study" in page
+    assert 'id="saved"' in page
+    assert 'id="quiz"' in page
+    assert "/quiz?" in page
+    assert '<script src="/static/saved.js"></script>' in page
+    assert "innerHTML" not in page + client.get("/static/saved.js").text
+
+
+def test_study_page_says_the_list_stays_in_this_browser(client: TestClient) -> None:
+    assert "only in this browser" in client.get("/study").text
+
+
+def test_study_page_credits_its_sources(client: TestClient) -> None:
+    page = client.get("/study").text
+
+    assert "Wikidata" in page
+    assert "CC0" in page
+    assert "https://creativecommons.org/licenses/by-sa/4.0/" in page

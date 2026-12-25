@@ -1,9 +1,10 @@
-/* Shared by the Meanwhile and Map pages. */
+/* Shared by the Meanwhile, Map and Study pages. */
 :root {
   --night: #0e1626; --surface: #16213a; --line: #283653;
   --text: #ece4d0; --muted: #9aa6bd; --brass: #e2b04a;
   --africa: #f0a35e; --antarctica: #a9dcea; --asia: #ef6f6c; --europe: #7ea8ff;
   --north-america: #63c99b; --oceania: #c193f2; --south-america: #f08fc0;
+  --right: #63c99b; --wrong: #ef6f6c;
   --serif: "Fraunces", Georgia, serif;
   --sans: "Public Sans", system-ui, sans-serif;
   /* The pages draw under the notch and the home bar, so everything at an edge adds these. */
@@ -46,7 +47,7 @@ h1 a { color: inherit; text-decoration: none; }
 .site-nav a { color: var(--muted); text-decoration: none; padding-bottom: 2px; }
 .site-nav a:hover { color: var(--text); }
 .site-nav a[aria-current="page"] { color: var(--text); border-bottom: 2px solid var(--brass); }
-.site-nav svg { display: none; }
+.site-nav svg, .site-nav .narrow { display: none; }
 
 /* A thicker year slider with a thumb that is easy to grab. */
 @media (pointer: coarse) {
@@ -75,6 +76,8 @@ h1 a { color: inherit; text-decoration: none; }
   .site-nav a[aria-current="page"] { border: 0; color: var(--brass); }
   .site-nav svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor;
                   stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .site-nav .wide { display: none; }
+  .site-nav .narrow { display: inline; }
   .site-nav circle { fill: currentColor; stroke: none; }
   .leaflet-control-attribution { font-size: .7rem; }
 }
