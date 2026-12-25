@@ -1,7 +1,7 @@
 """API response models and the mapping from database rows to them."""
 
 import urllib.parse
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -128,6 +128,29 @@ class Connections(BaseModel):
     )
     parts: list[Event] = Field(description="The most notable events that belong to this one.")
     parts_total: int
+
+
+class Option(BaseModel):
+    text: str
+    event: Event | None = Field(
+        description="The event this option names, or null when the option is a date."
+    )
+
+
+class Question(BaseModel):
+    kind: Literal["date", "cause", "result"]
+    event: Event = Field(description="The event the question is about.")
+    prompt: str
+    options: list[Option]
+    answer: int = Field(description="Position of the right option in `options`, from 0.")
+    quote: Quote | None = Field(
+        description="The sentence of English Wikipedia (CC BY-SA 4.0) that states the right cause "
+        "or result, or null when only Wikidata does."
+    )
+
+
+class Quiz(BaseModel):
+    questions: list[Question]
 
 
 def _historical(row: dict[str, Any], prefix: str) -> HistoricalDate | None:

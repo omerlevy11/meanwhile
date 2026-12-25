@@ -1,16 +1,19 @@
 import os
+import random
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path as FilePath
 from typing import Annotated, Any, Literal
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg_pool import ConnectionPool
+from pydantic import StringConstraints
 
-from meanwhile import queries
+from meanwhile import queries, quiz
 from meanwhile.schemas import (
     Connections,
     Country,
@@ -18,6 +21,7 @@ from meanwhile.schemas import (
     Meanwhile,
     Neighbors,
     Period,
+    Quiz,
     RegionEvents,
     SearchResults,
     StatedEvent,
@@ -239,6 +243,28 @@ def _neighbors(
                 after=[event_from_row(row) for row in rows if row["side"] == "after"],
             )
     return None
+
+
+@app.get("/quiz", response_model=Quiz)
+def get_quiz(
+    conn: Conn,
+    response: Response,
+    event: Annotated[
+        list[Annotated[str, StringConstraints(pattern=WIKIDATA_ID)]],
+        Query(min_length=1, max_length=100, description="The events to ask about, by Wikidata ID."),
+    ],
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+) -> Quiz:
+    """Multiple-choice questions about the dates, causes and results of the given events.
+
+    Every call picks new questions. Events that aren't in the dataset are left out.
+    """
+    response.headers["Cache-Control"] = "no-store"
+    return Quiz(
+        questions=quiz.questions(
+            conn, event, random.Random(), limit=limit, this_year=date.today().year
+        )
+    )
 
 
 class GeoJSONResponse(JSONResponse):
