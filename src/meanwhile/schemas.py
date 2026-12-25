@@ -53,6 +53,9 @@ class SearchResults(BaseModel):
     next_offset: int | None = Field(
         description="Offset of the next page, or null when this is the last page."
     )
+    approximate: bool = Field(
+        description="True when nothing matched the text and these are the closest names instead."
+    )
 
 
 class Period(BaseModel):

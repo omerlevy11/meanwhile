@@ -28,6 +28,7 @@ def test_migrate_command_applies_and_commits(monkeypatch: pytest.MonkeyPatch) ->
             "003_search_indexes.sql",
             "004_map_index.sql",
             "005_search_text.sql",
+            "006_typo_distance.sql",
             "007_event_aliases.sql",
         ]
     finally:

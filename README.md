@@ -98,10 +98,16 @@ response also carries a readable `display` date.
 - `GET /events?q=&from_year=&to_year=&region=&country=&limit=&offset=`: events that
   match every given filter, most notable (most Wikipedia/Wikimedia sitelinks) first.
   - `q`: words in the event's names, in any order, ignoring case, accents and dash style
-    (`maipu` finds Maipú). Alternative English names count too (`ww2` finds World War II). Every word must match, and may match inside a longer word, but
-    events where they all match the start of a word come first, and before those, events where
-    words of up to three letters match whole (`wwi` finds World War I before WWII). Events with no English name
-    are found only by the other filters.
+    (`maipu` finds Maipú). Alternative English names count too (`ww2` finds World War II).
+    Every word must match, and may match inside a longer word, but events where they all
+    match the start of a word come first, and before those, events where words of up to three
+    letters match whole (`wwi` finds World War I before WWII). Events with no English name
+    are found only by a year or the other filters.
+    - Years work too: `waterloo 1815`, `cannae 216 bce`, or just `1066`. A number without
+      an era counts as a year when it has 3 or 4 digits, and may also be part of the name.
+    - When nothing matches, words of 4 or 5 letters may have one letter wrong and longer
+      ones two (`watreloo` finds Waterloo). Those results have `approximate: true`, come
+      closest first, and are a single page.
   - `from_year`, `to_year`: events whose possible years overlap this period, so a
     "19th century" event (1801 to 1900) is found by any of those years. Either side
     may be left open.
@@ -152,7 +158,8 @@ with and without the index (`migrations/003`):
 | GIN on `countries` | rare countries | `country=Peru` (72 rows) | 3.7 ms | 0.4 ms |
 
 A text search sorts everything it matches, so the broadest word is the slowest: `q=battle`
-(4,547 rows) takes 31 ms.
+(4,547 rows) takes 31 ms. Looking for the closest names compares every name, with no index:
+up to about 500 ms per request, only when nothing else matched.
 
 For common filters (a busy period, `Europe`, `Japan`) the planner walks the ranking
 index and filters as it goes, which is faster than either filter index. `regions` has no
