@@ -31,9 +31,9 @@
              list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
              box-shadow: 0 18px 40px rgba(0, 0, 0, .45); max-height: 60vh; overflow: auto; }
   #results:empty { display: none; }
-  #results button { display: block; width: 100%; text-align: left; background: none; border: 0;
-                    padding: 9px 10px; border-radius: 8px; cursor: pointer; }
-  #results button:hover, #results button:focus-visible { background: var(--line); }
+  #results li { padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+  #results li:hover, #results li[aria-selected=true] { background: var(--line); }
+  #results li[aria-selected=true] { box-shadow: inset 3px 0 var(--brass); }
   #results small { display: block; color: var(--muted); }
   #search-status { margin: 8px 0 0; color: var(--muted); font-size: .92rem; min-height: 1.2em; }
 
@@ -86,10 +86,11 @@
   <div class="finder">
     <form id="search-form" role="search">
       <input id="search" type="search" name="q" placeholder="Search events, like Waterloo" required
-             maxlength="200" autocomplete="off" aria-label="Search events by name" aria-controls="results">
+             maxlength="200" autocomplete="off" aria-label="Search events by name" role="combobox"
+             aria-autocomplete="list" aria-expanded="false" aria-controls="results">
       <button type="submit">Search</button>
     </form>
-    <ul id="results" aria-label="Search results"></ul>
+    <ul id="results" role="listbox" aria-label="Matching events"></ul>
     <p id="search-status" role="status"></p>
     <p class="try">Try
       <button type="button" data-event="Q48314">Waterloo, 1815</button>
@@ -146,7 +147,9 @@ let requestedEvent = null; // last asked for; the years selector reloads this on
 // Each new request bumps its counter; a response that is no longer the latest is dropped.
 let searchRequest = 0;
 let showRequest = 0;
-let searchPending = false;
+let typingTimer = null;
+const MIN_LETTERS = 2; // one letter matches most events
+const TYPING_PAUSE_MS = 200;
 
 const map = L.map("map", { worldCopyJump: true, zoomSnap: 0.5 }).setView([25, 10], 2);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -273,29 +276,52 @@ async function getJSON(url) {
   return response.json();
 }
 
+function setResults(items) {
+  $("results").replaceChildren(...items);
+  $("results").scrollTop = 0;
+  $("search").setAttribute("aria-expanded", String(items.length > 0));
+  $("search").removeAttribute("aria-activedescendant");
+}
+
+function resultItem(event, index) {
+  const item = el("li", eventName(event), { id: `result-${index}`, role: "option", "aria-selected": "false" });
+  item.append(el("small", `${event.date.display}, ${placeText(event)}`));
+  item.addEventListener("click", () => {
+    closeResults();
+    $("search").value = "";
+    $("search").blur(); // puts a phone's keyboard away
+    show(event.id);
+  });
+  return item;
+}
+
+// Focus stays in the search box; the highlighted option is only pointed to from it.
+function highlight(item) {
+  for (const other of $("results").children) other.setAttribute("aria-selected", String(other === item));
+  if (item) {
+    $("search").setAttribute("aria-activedescendant", item.id);
+    item.scrollIntoView({ block: "nearest" });
+  } else {
+    $("search").removeAttribute("aria-activedescendant");
+  }
+}
+
+const highlighted = () => $("results").querySelector("[aria-selected=true]");
+
+// The previous suggestions stay up until the new ones arrive, so the list doesn't flicker.
 async function search(query) {
+  clearTimeout(typingTimer);
   const request = ++searchRequest;
-  searchPending = true;
-  $("search-status").textContent = "Searching…";
-  $("results").replaceChildren();
+  if (!$("results").children.length) $("search-status").textContent = "Searching…";
   try {
     const params = new URLSearchParams({ q: query, limit: "8" });
     const body = await getJSON(`/events?${params}`);
     if (request !== searchRequest) return;
-    searchPending = false;
     $("search-status").textContent = body.events.length ? "" : "No events have that in their name.";
-    const items = body.events.map((event) => {
-      const button = el("button", eventName(event), { type: "button" });
-      button.append(el("small", `${event.date.display}, ${placeText(event)}`));
-      button.addEventListener("click", () => { $("results").replaceChildren(); show(event.id); });
-      const item = el("li");
-      item.append(button);
-      return item;
-    });
-    $("results").replaceChildren(...items);
+    setResults(body.events.map(resultItem));
   } catch (error) {
     if (request !== searchRequest) return;
-    searchPending = false;
+    setResults([]);
     $("search-status").textContent = error.message;
   }
 }
@@ -379,15 +405,39 @@ $("search-form").addEventListener("submit", (e) => {
   const query = $("search").value.trim();
   if (query) search(query);
 });
+$("search").addEventListener("input", () => {
+  clearTimeout(typingTimer);
+  const query = $("search").value.trim();
+  highlight(null); // Enter now means the new text, not an option from the old list
+  if (query.length < MIN_LETTERS) closeResults();
+  else typingTimer = setTimeout(() => search(query), TYPING_PAUSE_MS);
+});
 function closeResults() {
-  $("results").replaceChildren();
-  if (!searchPending) return;
+  clearTimeout(typingTimer);
   searchRequest++; // a search still in flight must not reopen the list
-  searchPending = false;
+  setResults([]);
   $("search-status").textContent = "";
 }
 document.addEventListener("click", (e) => { if (!e.target.closest(".finder")) closeResults(); });
-$("search").addEventListener("keydown", (e) => { if (e.key === "Escape") closeResults(); });
+// Tabbing out closes the list. Putting a phone's keyboard away moves focus nowhere and doesn't.
+document.querySelector(".finder").addEventListener("focusout", (e) => {
+  if (e.relatedTarget && !e.relatedTarget.closest("#search-form")) closeResults();
+});
+$("search").addEventListener("keydown", (e) => {
+  const items = [...$("results").children];
+  if (e.key === "Escape") closeResults();
+  else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
+    e.preventDefault(); // keep the text cursor where it is
+    // Position -1 is the search box itself, between the last option and the first.
+    const step = e.key === "ArrowDown" ? 1 : -1;
+    const from = items.indexOf(highlighted());
+    const to = from === -1 && step === -1 ? items.length - 1 : from + step;
+    highlight(items[to] ?? null);
+  } else if (e.key === "Enter" && highlighted()) {
+    e.preventDefault();
+    highlighted().click();
+  }
+});
 $("years").addEventListener("change", () => { if (requestedEvent) show(requestedEvent); });
 for (const button of document.querySelectorAll("[data-event]")) {
   button.addEventListener("click", () => show(button.dataset.event));

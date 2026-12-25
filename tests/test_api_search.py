@@ -77,6 +77,53 @@ def test_text_search_treats_like_wildcards_literally(client: TestClient) -> None
     assert ids(client, q="\\") == []
 
 
+def test_text_matches_words_in_any_order(client: TestClient) -> None:
+    assert ids(client, q="cannae battle") == ["Q179591"]
+    assert ids(client, q="  battle   cannae ") == ["Q179591"]
+
+
+def test_text_needs_every_word(client: TestClient) -> None:
+    assert ids(client, q="cannae drought") == []
+
+
+def test_blank_text_is_no_filter(client: TestClient) -> None:
+    assert ids(client, q="  ") == ids(client)
+
+
+def test_text_ignores_accents_and_dash_style(conn: psycopg.Connection, tmp_path: Path) -> None:
+    records = [
+        record(qid="Q1", label="Battle of Maipú"),
+        record(qid="Q2", label="Heligoland–Zanzibar Treaty"),
+        record(qid="Q3", label="Siege of Acre"),
+    ]
+    with api_client(conn, tmp_path, records) as client:
+        assert ids(client, q="maipu") == ["Q1"]
+        assert ids(client, q="MAIPÚ") == ["Q1"]
+        assert ids(client, q="ácre") == ["Q3"]
+        assert ids(client, q="heligoland-zanzibar") == ["Q2"]
+
+
+def test_matches_at_the_start_of_a_word_come_first(
+    conn: psycopg.Connection, tmp_path: Path
+) -> None:
+    records = [
+        record(qid="Q1", label="Nanjing Massacre", sitelinks=90),
+        record(qid="Q2", label="Siege of Acre", sitelinks=30),
+        record(qid="Q3", label="Fall of Acre", sitelinks=40),
+    ]
+    with api_client(conn, tmp_path, records) as client:
+        assert ids(client, q="acre") == ["Q3", "Q2", "Q1"]
+
+
+@pytest.mark.parametrize("text", ["(", "[a", "*", "a+", "（", "＼"])
+def test_text_with_pattern_characters_is_harmless(client: TestClient, text: str) -> None:
+    assert ids(client, q=text) == []
+
+
+def test_wildcards_stay_literal_after_normalizing(client: TestClient) -> None:
+    assert ids(client, q="％") == ["Q4"]  # a fullwidth percent sign, normalized to "%"
+
+
 def test_period_returns_events_overlapping_it(client: TestClient) -> None:
     assert ids(client, from_year=1901, to_year=1920) == ["Q361"]
     assert ids(client, from_year=1918, to_year=1950) == ["Q361"]

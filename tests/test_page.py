@@ -26,6 +26,18 @@ def test_home_page_is_the_meanwhile_page(client: TestClient) -> None:
     assert "/meanwhile" in page  # the page calls the Meanwhile endpoint
 
 
+def test_search_box_is_a_combobox_with_a_list_of_suggestions(client: TestClient) -> None:
+    page = client.get("/").text
+
+    box = re.search(r'<input id="search"[^>]*>', page)
+    assert box
+    assert 'role="combobox"' in box.group()
+    assert 'aria-autocomplete="list"' in box.group()
+    assert 'aria-expanded="false"' in box.group()
+    assert 'aria-controls="results"' in box.group()
+    assert re.search(r'<ul id="results"[^>]*role="listbox"', page)
+
+
 def test_page_never_injects_data_as_html(client: TestClient) -> None:
     # Labels come from Wikidata; the page must only ever set them as text.
     assert "innerHTML" not in client.get("/").text

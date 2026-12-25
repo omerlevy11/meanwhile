@@ -73,7 +73,8 @@ integration sets. Each production build applies pending migrations and imports
 ## Meanwhile page
 
 Open http://localhost:8000/ to search for an event and see what else was happening
-elsewhere at the time, on a map and grouped by region. Link straight to one with
+elsewhere at the time, on a map and grouped by region. Suggestions appear as you type, from
+the second letter; pick one with a click, a tap or the arrow keys and Enter. Link straight to one with
 `/?event=Q48314` (Battle of Waterloo). With no event in the address the page opens on
 Waterloo.
 
@@ -96,8 +97,10 @@ response also carries a readable `display` date.
 - `GET /events/{id}`: one event by Wikidata ID, with its source links.
 - `GET /events?q=&from_year=&to_year=&region=&country=&limit=&offset=`: events that
   match every given filter, most notable (most Wikipedia/Wikimedia sitelinks) first.
-  - `q`: case-insensitive text in the event's name. Events with no English name are
-    found only by the other filters.
+  - `q`: words in the event's name, in any order, ignoring case, accents and dash style
+    (`maipu` finds Maipú). Every word must match, and may match inside a longer word, but
+    names where they all match the start of a word come first. Events with no English name
+    are found only by the other filters.
   - `from_year`, `to_year`: events whose possible years overlap this period, so a
     "19th century" event (1801 to 1900) is found by any of those years. Either side
     may be left open.
@@ -139,9 +142,12 @@ time of the query's top plan node with and without the index (`migrations/003`):
 | Index | Serves | Example | Without | With |
 |---|---|---|---|---|
 | `(sitelinks DESC, wikidata_id)` | ranking; lets a broad search stop after one page | no filters | 9.7 ms | 0.1 ms |
-| trigram GIN on `label` | `q` (`ILIKE '%...%'`, which a btree can't serve) | `q=waterloo` | 10.0 ms | 0.2 ms |
+| trigram GIN on `search_text(label)` (`migrations/005`) | `q` (`LIKE '%...%'`, which a btree can't serve) | `q=waterloo` | 25.3 ms | 0.1 ms |
 | `(earliest_year, latest_year)` | narrow periods | 500 to 401 BCE (42 rows) | 2.1 ms | 0.3 ms |
 | GIN on `countries` | rare countries | `country=Peru` (72 rows) | 3.7 ms | 0.4 ms |
+
+A text search sorts everything it matches, so the broadest word is the slowest: `q=battle`
+(4,373 rows) takes 25 ms.
 
 For common filters (a busy period, `Europe`, `Japan`) the planner walks the ranking
 index and filters as it goes, which is faster than either filter index. `regions` has no
