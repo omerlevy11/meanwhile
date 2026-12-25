@@ -1,7 +1,7 @@
-"""Load the Wikidata JSONL snapshot into the events table.
+"""Load the JSONL snapshots into the events, people and event_people tables.
 
-The import is repeatable: rows are upserted on wikidata_id inside one
-transaction, so running it twice never creates duplicates.
+The import is repeatable: events are upserted on wikidata_id and people are replaced,
+inside one transaction, so running it twice never creates duplicates.
 """
 
 import json
@@ -162,6 +162,38 @@ def import_snapshot(conn: psycopg.Connection, path: Path) -> ImportResult:
     with conn.cursor() as cursor:
         cursor.executemany(_UPSERT, rows)
     return ImportResult(imported=len(rows), skipped=skipped)
+
+
+def import_people(conn: psycopg.Connection, path: Path) -> int:
+    """Replace all people with a JSONL snapshot's. Runs in the caller's transaction.
+
+    Import the events first: a person's events that aren't in the database are ignored.
+    """
+    people, links = [], []
+    with path.open(encoding="utf-8") as handle:
+        for number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+                other_names = "\n".join(record["aliases"])
+                people.append((record["qid"], record["name"], other_names, record["sitelinks"]))
+                links += [(record["qid"], event_id) for event_id in record["events"]]
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(f"{path}: line {number}: malformed record: {error!r}") from error
+    with conn.cursor() as cursor:
+        cursor.execute("DELETE FROM people")  # takes their event_people rows with them
+        cursor.executemany(
+            "INSERT INTO people (wikidata_id, name, other_names, sitelinks)"
+            " VALUES (%s, %s, %s, %s)",
+            people,
+        )
+        cursor.executemany(
+            "INSERT INTO event_people (person_id, event_id)"
+            " SELECT %s, wikidata_id FROM events WHERE wikidata_id = %s",
+            links,
+        )
+    return len(people)
 
 
 def import_connections(conn: psycopg.Connection, path: Path) -> int:

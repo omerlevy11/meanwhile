@@ -48,6 +48,13 @@ def test_search_can_be_narrowed_by_country_and_years(client: TestClient) -> None
     assert "/countries" in page
 
 
+def test_suggestions_say_which_person_matched(client: TestClient) -> None:
+    page = client.get("/").text
+
+    assert "matched_people" in page
+    assert "events or people" in page
+
+
 def test_connected_events_come_between_the_event_and_its_meanwhile(client: TestClient) -> None:
     page = client.get("/").text
     assert page.index('id="event"') < page.index('id="connections"') < page.index('id="regions"')

@@ -26,12 +26,12 @@ places are shown as unknown.
 Real results from the full import (`GET /events/{id}/meanwhile`, 10 years either side,
 3 per region):
 
-**Battle of Zama, 15 October 202 BCE** (Africa), [`/?event=Q200056`](https://meanwhile-lovat.vercel.app/?event=Q200056)
+**Battle of Zama, 19 October 202 BCE** (Africa), [`/?event=Q200056`](https://meanwhile-lovat.vercel.app/?event=Q200056)
 - Asia: Roman–Seleucid War (192 to 188 BCE), Syrian Wars (274 to 168 BCE), Battle of the Arius (208 BCE)
 - Europe: Second Punic War (218 to 201 BCE), Macedonian Wars (214 to 148 BCE), Battle of Cynoscephalae (197 BCE)
 
-**Siege of Baghdad, 5 to 17 February 1258** (Asia), [`/?event=Q369560`](https://meanwhile-lovat.vercel.app/?event=Q369560)
-- Africa: Seventh Crusade (1248 to 1254), Battle of Fariskur (6 April 1250), Battle of Salé (17 September 1260)
+**Siege of Baghdad, 29 January to 10 February 1258** (Asia), [`/?event=Q369560`](https://meanwhile-lovat.vercel.app/?event=Q369560)
+- Africa: Seventh Crusade (1248 to 1254), Battle of Fariskur (6 April 1250), Battle of Salé (10 September 1260)
 - Europe: Reconquista (722 to 1492), Livonian Crusade (1198 to the 1290s), Byzantine–Bulgarian Wars (680 to 1355)
 
 **1883 eruption of Krakatoa** (Asia), [`/?event=Q8094772`](https://meanwhile-lovat.vercel.app/?event=Q8094772)
@@ -53,7 +53,7 @@ Requires Docker, or Python 3.12 with [uv](https://docs.astral.sh/uv/).
 docker compose up --build        # API on http://localhost:8000, PostGIS on 5432
 curl localhost:8000/health
 docker compose exec app uv run --no-sync python -m meanwhile import data/events.jsonl \
-  --connections data/connections.jsonl
+  --people data/people.jsonl --connections data/connections.jsonl
 
 uv sync                          # local tooling
 docker compose up -d --wait db
@@ -69,7 +69,8 @@ The app is set up for [Vercel](https://vercel.com/docs/frameworks/backend/fastap
 [Neon](https://neon.com/) Postgres database (PostGIS included), both in Frankfurt
 (`vercel.json`). It needs one environment variable, `DATABASE_URL`, which Neon's Vercel
 integration sets. Each production build applies pending migrations and imports
-`data/events.jsonl` and `data/connections.jsonl` before the new version goes live; preview builds leave the database alone.
+`data/events.jsonl`, `data/people.jsonl` and `data/connections.jsonl` before the new version
+goes live; preview builds leave the database alone.
 
 ## Meanwhile page
 
@@ -112,12 +113,18 @@ response also carries a readable `display` date.
 - `GET /events/{id}`: one event by Wikidata ID, with its source links.
 - `GET /events?q=&from_year=&to_year=&region=&country=&limit=&offset=`: events that
   match every given filter, most notable (most Wikipedia/Wikimedia sitelinks) first.
-  - `q`: words in the event's names, in any order, ignoring case, accents and dash style
+  - `q`: words in the event's names, or in the name of someone who led in it (`napoleon`
+    finds Waterloo), in any order, ignoring case, accents and dash style
     (`maipu` finds Maipú). Alternative English names count too (`ww2` finds World War II).
     Every word must match, and may match inside a longer word, but events where they all
     match the start of a word come first, and before those, events where words of up to three
     letters match whole (`wwi` finds World War I before WWII). Events with no English name
     are found only by a year or the other filters.
+    - People match by the start of a word in their name or other names, and can be combined
+      with the rest: `napoleon waterloo`, `napoleon 1805`. `matched_people` lists who
+      matched. Events of a person called exactly what was typed rank with event names that
+      start with the words; those of namesakes come after. Mostly battles, sieges and wars
+      have people; see "Data".
     - Years work too: `waterloo 1815`, `cannae 216 bce`, or just `1066`. A number without
       an era counts as a year when it has 3 or 4 digits, and may also be part of the name.
     - When nothing matches, words of 4 or 5 letters may have one letter wrong and longer
@@ -188,6 +195,8 @@ with and without the index (`migrations/003`):
 A text search sorts everything it matches, so the broadest word is the slowest: `q=battle`
 (4,547 rows) takes 31 ms. Looking for the closest names compares every name, with no index:
 up to about 500 ms per request, only when nothing else matched.
+A name also looks through every person, with no index: `q=napoleon` takes about 30 ms and
+`q=alexander the great` about 120 ms.
 
 For common filters (a busy period, `Europe`, `Japan`) the planner walks the ranking
 index and filters as it goes, which is faster than either filter index. `regions` has no
@@ -254,6 +263,20 @@ duplicating them. Records whose date is coarser than a millennium, or that end b
 skipped and counted. The
 import only adds and updates: an event that drops out of a newer snapshot stays in the table.
 
+`data/people.jsonl` lists who led in the events. Wikidata links few leaders to single battles
+(Waterloo has neither Napoleon nor Wellington), so this reads which people the commander
+fields of the events' English Wikipedia infoboxes link to, and takes their names, other names
+and sitelinks from Wikidata. To refresh it after the events:
+
+```sh
+uv run python -m meanwhile fetch-people data/events.jsonl data/people.jsonl
+```
+
+Wikipedia limits how fast its API may be read, so this can take over an hour. Load it with
+`python -m meanwhile import data/events.jsonl --people data/people.jsonl`, which replaces all
+people. Commanders without a link or an article of their own are missing, and so are people who
+took part without commanding.
+
 ## Schema notes
 
 Historical dates are the hard part, so the `events` table
@@ -271,8 +294,11 @@ forcing them into a `date` column:
   ([Help:Dates](https://www.wikidata.org/wiki/Help:Dates)): decades run 1880-1889, centuries
   and millennia are ordinal, so "1850, century" means the 19th century, 1801 to 1900. BCE
   periods mirror that (the 1st century BCE is 100 to 1 BCE).
-- **Calendar.** Wikidata records whether a date is Julian or Gregorian; the start date's
-  calendar is kept as given, not converted.
+- **Calendar.** Days before 15 October 1582 that Wikidata marks as Julian are stored in the
+  Julian calendar, as history books give them (Hastings: 14 October 1066). The query service
+  returns them converted to Gregorian, so the import converts them back. Later days are all
+  Gregorian, so the October Revolution is on 7 November 1917 and the Gunpowder Plot on
+  15 November 1605 (5 November in England's calendar then). `calendar` describes the start date.
 - **Unknown stays unknown.** Location is nullable, and so is `label`: about 370 events have no
   English label on Wikidata, and the QID is not passed off as a name. `countries` and `regions`
   are arrays that can be empty: Wikidata often lists both a modern and a historical country
@@ -295,6 +321,9 @@ Migrations are plain SQL files applied in order by `python -m meanwhile migrate`
 - Explanations: introductions of [Wikipedia](https://en.wikipedia.org/) articles by their
   contributors, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They are
   shown with a link to the article and the license, and are not stored in this repository.
+- People: names from Wikidata (CC0). Who commanded where was read from the infoboxes of
+  [English Wikipedia](https://en.wikipedia.org/) articles, whose text is available under
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); no article text is copied.
 - Map data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
   under the ODbL. The tiles are OpenStreetMap's standard tiles, served by the OpenStreetMap
   Foundation and shown with attribution on both pages.
