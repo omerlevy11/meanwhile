@@ -85,6 +85,9 @@ Waterloo.
 link; share a view as `/map?year=1815&span=10`. The 500 most notable events in view are
 drawn, and the page says when there are more.
 
+On an iPhone, Share > Add to Home Screen gives the site its own icon and opens it full screen,
+like an app.
+
 Both pages are plain HTML and JavaScript (`src/meanwhile/static/`) that call the API
 below, with shared styles in `site.css`. The map uses [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause,
 bundled in `static/vendor/leaflet` with its license) and OpenStreetMap's standard tiles,

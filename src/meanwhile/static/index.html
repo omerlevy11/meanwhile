@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0e1626">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meanwhile">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="icon" href="/static/icons/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <title>Meanwhile: what else was happening in the world</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,7 +21,7 @@
 <style>
 
   header { display: grid; grid-template-columns: auto minmax(0, 520px); justify-content: space-between;
-           align-items: end; gap: 16px 40px; padding: 28px clamp(16px, 4vw, 48px) 20px; }
+           align-items: end; gap: 16px 40px; padding: 28px var(--gutter-right) 20px var(--gutter-left); }
   .tagline { margin: 8px 0 0; color: var(--muted); max-width: 34ch; }
   .search-area { position: relative; }
   .search-row { display: flex; gap: 8px; }
@@ -22,11 +30,12 @@
   .finder .filters input::placeholder { font-size: .8em; }
   .finder input { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 10px;
                   background: var(--surface); border: 1px solid var(--line); }
-  .finder input::placeholder { color: var(--muted); }
+  .finder input::placeholder { color: var(--muted); text-overflow: ellipsis; }
   .finder button[type=submit] { padding: 11px 18px; border-radius: 10px; border: 0;
                                 background: var(--brass); color: var(--night); font-weight: 600; cursor: pointer; }
   .try { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px;
          margin: 10px 0 0; color: var(--muted); font-size: .92rem; }
+  #filters-toggle, #region-nav { display: none; } /* phones only, below */
   .try button { background: none; border: 0; padding: 0; cursor: pointer;
                 color: var(--text); text-decoration: underline; text-underline-offset: 3px;
                 text-decoration-color: var(--line); }
@@ -46,7 +55,7 @@
   @keyframes pulse { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
   @media (prefers-reduced-motion: reduce) { .origin-pulse { animation: none; opacity: .35; } }
 
-  main { padding: 28px clamp(16px, 4vw, 48px) 56px; max-width: 1280px; }
+  main { padding: 28px var(--gutter-right) 56px var(--gutter-left); max-width: 1280px; }
   #event { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 32px; align-items: end; }
   #event-title { font: 600 clamp(1.9rem, 4vw, 2.8rem)/1.05 var(--serif); margin: 0; outline: none;
                  font-variation-settings: "opsz" 120; }
@@ -70,10 +79,55 @@
   .region .unmapped { color: var(--muted); font-size: .85rem; font-style: italic; }
 
 
+  /* Phones: the search comes first, and the list slides up over the map like a sheet. */
   @media (max-width: 760px) {
-    header { grid-template-columns: minmax(0, 1fr); }
-    #event { grid-template-columns: 1fr; }
-    .window { text-align: left; }
+    header { display: block; padding-top: calc(14px + var(--safe-top)); padding-bottom: 14px; }
+    .tagline { display: none; }
+    .finder { margin-top: 12px; }
+    /* The keyboard has its own Search key. Clipped, not display: none, because Safari may only
+       submit a form from the keyboard when its submit button is rendered. */
+    .finder button[type=submit] { position: absolute; width: 1px; min-height: 0; height: 1px; padding: 0;
+                                  overflow: hidden; clip-path: inset(50%); }
+    #filters-toggle { display: block; position: relative; padding: 0 16px; border-radius: 10px; cursor: pointer;
+                      background: none; border: 1px solid var(--line); }
+    #filters-toggle[aria-expanded=true] { background: var(--line); }
+    #filters-toggle.active::after { content: ""; position: absolute; top: -4px; right: -4px; width: 11px; height: 11px;
+                                    border-radius: 50%; background: var(--brass); border: 2px solid var(--night); }
+    .search-row:has(#filters-toggle[aria-expanded=false]) + .filters { display: none; }
+    #search-status { min-height: 0; }
+    #search-status:empty { margin: 0; }
+    .try { flex-wrap: nowrap; column-gap: 8px; margin: 10px calc(-1 * var(--gutter)) 0; padding: 0 var(--gutter);
+           overflow-x: auto; scrollbar-width: none; }
+    .try span { display: none; }
+    .try button { flex: none; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; text-decoration: none; }
+
+    #map { position: sticky; top: var(--safe-top); z-index: 0; height: 42svh; min-height: 250px; border-bottom: 0; }
+    #map .leaflet-bottom { bottom: 20px; } /* clear of the sheet's overlap */
+    main { position: relative; z-index: 1; margin-top: -20px; padding-top: 22px; padding-bottom: 32px;
+           background: var(--night); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, .4); }
+    footer { position: relative; z-index: 1; background: var(--night); }
+    #event { grid-template-columns: 1fr; gap: 14px; }
+    .window { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; text-align: left; }
+    #meanwhile-status { margin: 0; min-height: 0; }
+    #meanwhile-status:not(:empty) { margin-top: 16px; }
+
+    #region-nav { display: flex; gap: 8px; position: sticky; top: var(--safe-top); z-index: 2; overflow-x: auto; scrollbar-width: none;
+                  margin: 8px calc(-1 * var(--gutter)) 0; padding: 10px var(--gutter);
+                  background: var(--night); }
+    #region-nav button { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 22px;
+                         background: var(--surface); border: 1px solid var(--line); font-size: .92rem; }
+    #region-nav button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--swatch); }
+    #regions { grid-template-columns: minmax(0, 1fr); gap: 30px; margin-top: 10px; }
+    .region { scroll-margin-top: calc(72px + var(--safe-top)); }
+    .region h3 { margin-bottom: 2px; font-size: 1.35rem; }
+    /* The whole row opens the event: name on top, then its date and how far away that is. */
+    .region li { position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px;
+                 padding: 11px 0; border-bottom: 1px solid var(--line); }
+    .region li:last-child { border-bottom: 0; }
+    .region li a { flex: 0 0 100%; text-decoration: none; }
+    .region li a::after { content: ""; position: absolute; inset: 0; }
+    .region li:active { background: var(--surface); }
+    .region .unmapped { flex: 0 0 100%; }
   }
 </style>
 </head>
@@ -83,8 +137,8 @@
     <h1><a href="/">Meanwhile</a></h1>
     <p class="tagline">Pick a moment in history and see what else was happening around the world.</p>
     <nav class="site-nav" aria-label="Pages">
-      <a href="/" aria-current="page">What else was happening</a>
-      <a href="/map">Map of events by year</a>
+      <a href="/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 9C12 3.5 19 6 19 14M7.5 9C4 11 4 15 5 18"/><circle cx="8" cy="8.5" r="3"/><circle cx="19" cy="16" r="2"/><circle cx="5.5" cy="19" r="2"/></svg>What else was happening</a>
+      <a href="/map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20"/></svg>Map of events by year</a>
     </nav>
   </div>
   <div class="finder">
@@ -95,8 +149,9 @@
                  maxlength="200" autocomplete="off" aria-label="Search events by name" role="combobox"
                  aria-autocomplete="list" aria-expanded="false" aria-controls="results">
           <button type="submit">Search</button>
+          <button type="button" id="filters-toggle" aria-expanded="false" aria-controls="filters">Filters</button>
         </div>
-        <div class="filters">
+        <div class="filters" id="filters">
           <input id="country" list="countries" maxlength="200" autocomplete="off"
                  placeholder="Country" aria-label="Only events in this country">
           <input id="from-year" maxlength="10" autocomplete="off"
@@ -109,7 +164,7 @@
       <ul id="results" role="listbox" aria-label="Matching events"></ul>
     </div>
     <p id="search-status" role="status"></p>
-    <p class="try">Try
+    <p class="try"><span>Try</span>
       <button type="button" data-event="Q48314">Waterloo, 1815</button>
       <button type="button" data-event="Q83224">Hastings, 1066</button>
       <button type="button" data-event="Q179591">Cannae, 216 BCE</button>
@@ -140,6 +195,7 @@
     </div>
   </section>
   <p id="meanwhile-status" role="status"></p>
+  <nav id="region-nav" aria-label="Jump to a region" hidden></nav>
   <div id="regions"></div>
 </main>
 
@@ -437,7 +493,25 @@ function renderMeanwhile(body) {
     return section;
   });
   $("regions").replaceChildren(...groups);
+  $("region-nav").replaceChildren(...body.regions.map(({ region }, index) => {
+    const button = el("button", region, { type: "button", style: `--swatch: var(${REGION_VAR(region)})` });
+    button.addEventListener("click", () => {
+      groups[index].scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+    });
+    return button;
+  }));
+  $("region-nav").scrollLeft = 0;
+  $("region-nav").hidden = groups.length < 2;
   drawMap(body);
+}
+
+const scrollBehavior = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
+// The header, not the map: on phones the map is sticky, so once it is stuck it always counts
+// as being at the top.
+function scrollToMap() {
+  const stuckAt = parseFloat(getComputedStyle($("map")).top) || 0;
+  window.scrollTo({ top: document.querySelector("header").offsetHeight - stuckAt, behavior: scrollBehavior() });
 }
 
 async function show(id, { push = true } = {}) {
@@ -456,8 +530,7 @@ async function show(id, { push = true } = {}) {
     if (push && changed) history.pushState({ event: id }, "", url);
     else history.replaceState({ event: id }, "", url);
     if (changed && push) { // a click, not the first load or Back/Forward
-      const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-      $("map").scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+      scrollToMap();
       $("event-title").focus({ preventScroll: true });
     }
   } catch (error) {
@@ -467,6 +540,7 @@ async function show(id, { push = true } = {}) {
     $("event").hidden = true;
     $("period").textContent = "";
     $("regions").replaceChildren();
+    $("region-nav").hidden = true;
     layer.clearLayers();
     $("meanwhile-status").textContent = error.message;
   }
@@ -497,6 +571,15 @@ for (const id of ["country", "from-year", "to-year"]) {
     }));
   });
 }
+// Phones keep the filters behind a button, marked when one of them is narrowing the search.
+$("filters-toggle").addEventListener("click", () => {
+  const open = $("filters-toggle").getAttribute("aria-expanded") === "true";
+  $("filters-toggle").setAttribute("aria-expanded", String(!open));
+});
+$("filters").addEventListener("input", () => {
+  const active = [...$("filters").querySelectorAll("input")].some((input) => input.value.trim());
+  $("filters-toggle").classList.toggle("active", active);
+});
 function closeResults() {
   clearTimeout(typingTimer);
   searchRequest++; // a search still in flight must not reopen the list

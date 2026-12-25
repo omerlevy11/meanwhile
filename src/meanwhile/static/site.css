@@ -6,6 +6,11 @@
   --north-america: #63c99b; --oceania: #c193f2; --south-america: #f08fc0;
   --serif: "Fraunces", Georgia, serif;
   --sans: "Public Sans", system-ui, sans-serif;
+  /* The pages draw under the notch and the home bar, so everything at an edge adds these. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --gutter: clamp(16px, 4vw, 48px);
+  --gutter-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+  --gutter-right: max(var(--gutter), env(safe-area-inset-right, 0px));
 }
 * { box-sizing: border-box; }
 html { background: var(--night); }
@@ -32,7 +37,7 @@ h1 { font: 600 clamp(2.4rem, 6vw, 3.6rem)/0.95 var(--serif); margin: 0; letter-s
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface); color: var(--text); }
 .leaflet-popup-content { margin: 12px 14px; }
 .leaflet-popup-content strong { font-family: var(--serif); font-weight: 600; }
-footer { padding: 24px clamp(16px, 4vw, 48px) 40px; color: var(--muted); font-size: .88rem;
+footer { padding: 24px var(--gutter-right) 40px var(--gutter-left); color: var(--muted); font-size: .88rem;
          border-top: 1px solid var(--line); }
 footer p { max-width: 75ch; margin: 0; }
 [hidden] { display: none !important; }
@@ -41,3 +46,35 @@ h1 a { color: inherit; text-decoration: none; }
 .site-nav a { color: var(--muted); text-decoration: none; padding-bottom: 2px; }
 .site-nav a:hover { color: var(--text); }
 .site-nav a[aria-current="page"] { color: var(--text); border-bottom: 2px solid var(--brass); }
+.site-nav svg { display: none; }
+
+/* A thicker year slider with a thumb that is easy to grab. */
+@media (pointer: coarse) {
+  input[type=range] { -webkit-appearance: none; appearance: none; background: none; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--line); }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px;
+    border: 4px solid var(--surface); border-radius: 50%; background: var(--brass); box-shadow: 0 0 0 1px var(--brass); }
+  input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 4px solid var(--surface);
+    border-radius: 50%; background: var(--brass); box-shadow: 0 0 0 1px var(--brass); }
+}
+
+/* Phones: the page links become a tab bar at the bottom, as in an app. */
+@media (max-width: 760px) {
+  :root { --tabs: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  body { padding-bottom: var(--tabs); font-size: 16px; }
+  /* Keeps the clock and battery readable over whatever scrolls beneath them. */
+  body::before { content: ""; position: fixed; z-index: 2500; inset: 0 0 auto; height: var(--safe-top);
+                 background: var(--night); }
+  h1 { font-size: 1.8rem; line-height: 1; }
+  .site-nav { position: fixed; z-index: 2500; inset: auto 0 0; gap: 0; margin: 0; height: var(--tabs);
+              padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--surface);
+              border-top: 1px solid var(--line); font-size: .78rem; }
+  .site-nav a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                gap: 3px; padding: 0; }
+  .site-nav a[aria-current="page"] { border: 0; color: var(--brass); }
+  .site-nav svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor;
+                  stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .site-nav circle { fill: currentColor; stroke: none; }
+  .leaflet-control-attribution { font-size: .7rem; }
+}
