@@ -5,11 +5,15 @@ import pytest
 
 from meanwhile.__main__ import main
 from tests.conftest import TEST_DATABASE_URL
+from tests.factories import person, write_jsonl
 
 
 def reset() -> None:
     with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
-        conn.execute("DROP TABLE IF EXISTS event_connections, events, schema_migrations")
+        conn.execute(
+            "DROP TABLE IF EXISTS"
+            " event_people, people, event_connections, events, schema_migrations"
+        )
         conn.execute("DROP TYPE IF EXISTS date_precision, calendar_model")
 
 
@@ -30,6 +34,7 @@ def test_migrate_command_applies_and_commits(monkeypatch: pytest.MonkeyPatch) ->
             "005_search_text.sql",
             "006_typo_distance.sql",
             "007_event_aliases.sql",
+            "008_people.sql",
             "009_event_connections.sql",
         ]
     finally:
@@ -107,6 +112,7 @@ def test_import_command_migrates_and_loads_snapshot(
         '"start": {"time": "-0217-01-01T00:00:00Z", "precision": 9, "calendar": null}}\n',
         encoding="utf-8",
     )
+    people = write_jsonl(tmp_path / "people.jsonl", [person()])
     connections = tmp_path / "connections.jsonl"
     connections.write_text(
         '{"from": "Q179591", "kind": "part_of", "to": "Q185736"}\n', encoding="utf-8"
@@ -115,12 +121,15 @@ def test_import_command_migrates_and_loads_snapshot(
 
     try:
         assert main(["import", str(snapshot)]) == 0
-        assert main(["import", str(snapshot), "--connections", str(connections)]) == 0
+        options = ["--people", str(people), "--connections", str(connections)]
+        assert main(["import", str(snapshot), *options]) == 0
 
         with psycopg.connect(TEST_DATABASE_URL) as conn:
             rows = conn.execute("SELECT wikidata_id, start_year FROM events ORDER BY 1").fetchall()
+            led = conn.execute("SELECT event_id, person_id FROM event_people").fetchall()
             links = conn.execute("SELECT from_event, to_event FROM event_connections").fetchall()
         assert rows == [("Q179591", -215), ("Q185736", -217)]
+        assert led == [("Q179591", "Q36456")]
         assert links == [("Q179591", "Q185736")]
     finally:
         reset()

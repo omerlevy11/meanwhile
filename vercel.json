@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["fra1"],
-  "buildCommand": "if [ \"$VERCEL_ENV\" = production ]; then python -m meanwhile import data/events.jsonl --connections data/connections.jsonl; fi",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = production ]; then python -m meanwhile import data/events.jsonl --people data/people.jsonl --connections data/connections.jsonl; fi",
   "functions": {
     "src/meanwhile/app.py": {
       "excludeFiles": "{tests/**,docs/**,data/**}"

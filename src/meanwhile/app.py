@@ -21,6 +21,7 @@ from meanwhile.schemas import (
     RegionEvents,
     SearchResults,
     event_from_row,
+    found_event_from_row,
     map_feature,
 )
 
@@ -94,7 +95,8 @@ def search_events(
             min_length=1,
             max_length=200,
             pattern=NO_NUL,
-            description="Words in the event's names, and years, like: waterloo 1815.",
+            description="Words in the names of the event or of someone who led in it, "
+            "and years, like: waterloo 1815.",
         ),
     ] = None,
     from_year: Annotated[int | None, Query(description=YEAR_HELP)] = None,
@@ -134,7 +136,7 @@ def search_events(
         )
         approximate = bool(rows)
     return SearchResults(
-        events=[event_from_row(row) for row in rows[:limit]],
+        events=[found_event_from_row(row) for row in rows[:limit]],
         next_offset=offset + limit if len(rows) > limit else None,
         approximate=approximate,
     )

@@ -11,7 +11,7 @@ import psycopg
 from meanwhile.connections import fetch_connections, write_connections
 from meanwhile.db import migrate
 from meanwhile.fetch import EVENT_TYPES, fetch_aliases, fetch_all, write_snapshot
-from meanwhile.importer import import_connections, import_snapshot
+from meanwhile.importer import import_connections, import_people, import_snapshot
 from meanwhile.people import fetch_people, write_people
 
 
@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
         "import", help="apply migrations, then upsert a snapshot into the database"
     )
     load.add_argument("snapshot", type=Path, help="JSONL file to load, e.g. data/events.jsonl")
+    load.add_argument("--people", type=Path, help="also load who led in them: data/people.jsonl")
     load.add_argument(
         "--connections", type=Path, help="also load how they are connected: data/connections.jsonl"
     )
@@ -65,9 +66,12 @@ def main(argv: list[str] | None = None) -> int:
             migrate(conn)
             conn.commit()  # a migration's table locks must not block readers during the import
             result = import_snapshot(conn, args.snapshot)
+            loaded = import_people(conn, args.people) if args.people else None
             connected = import_connections(conn, args.connections) if args.connections else None
             conn.commit()
         print(f"imported {result.imported} events, skipped {result.skipped} undatable")
+        if loaded is not None:
+            print(f"imported {loaded} people")
         if connected is not None:
             print(f"imported {connected} connections")
     return 0

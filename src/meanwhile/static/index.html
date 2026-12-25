@@ -47,6 +47,7 @@
   #results [role=option]:hover, #results [aria-selected=true] { background: var(--line); }
   #results [aria-selected=true] { box-shadow: inset 3px 0 var(--brass); }
   #results .note { padding: 6px 10px; color: var(--brass); font-size: .92rem; }
+  #results .person { color: var(--brass); }
   #results small { display: block; color: var(--muted); }
   #search-status { margin: 8px 0 0; color: var(--muted); font-size: .92rem; min-height: 1.2em; }
 
@@ -171,8 +172,8 @@
     <div class="search-area">
       <form id="search-form" role="search">
         <div class="search-row">
-          <input id="search" type="search" name="q" placeholder="Search events, like Waterloo"
-                 maxlength="200" autocomplete="off" aria-label="Search events by name" role="combobox"
+          <input id="search" type="search" name="q" placeholder="Event or person"
+                 maxlength="200" autocomplete="off" aria-label="Search events or people by name" role="combobox"
                  aria-autocomplete="list" aria-expanded="false" aria-controls="results">
           <button type="submit">Search</button>
           <button type="button" id="filters-toggle" aria-expanded="false" aria-controls="filters">Filters</button>
@@ -399,6 +400,9 @@ function setResults(items) {
 function resultItem(event, index) {
   const item = el("li", eventName(event), { id: `result-${index}`, role: "option", "aria-selected": "false" });
   item.append(el("small", `${event.date.display}, ${placeText(event)}`));
+  if (event.matched_people.length) {
+    item.append(el("small", `With ${event.matched_people[0]}`, { class: "person" }));
+  }
   item.addEventListener("click", () => {
     closeResults();
     $("search").value = "";
