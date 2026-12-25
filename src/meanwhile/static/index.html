@@ -31,9 +31,10 @@
              list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
              box-shadow: 0 18px 40px rgba(0, 0, 0, .45); max-height: 60vh; overflow: auto; }
   #results:empty { display: none; }
-  #results li { padding: 9px 10px; border-radius: 8px; cursor: pointer; }
-  #results li:hover, #results li[aria-selected=true] { background: var(--line); }
-  #results li[aria-selected=true] { box-shadow: inset 3px 0 var(--brass); }
+  #results [role=option] { padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+  #results [role=option]:hover, #results [aria-selected=true] { background: var(--line); }
+  #results [aria-selected=true] { box-shadow: inset 3px 0 var(--brass); }
+  #results .note { padding: 6px 10px; color: var(--brass); font-size: .92rem; }
   #results small { display: block; color: var(--muted); }
   #search-status { margin: 8px 0 0; color: var(--muted); font-size: .92rem; min-height: 1.2em; }
 
@@ -297,7 +298,7 @@ function resultItem(event, index) {
 
 // Focus stays in the search box; the highlighted option is only pointed to from it.
 function highlight(item) {
-  for (const other of $("results").children) other.setAttribute("aria-selected", String(other === item));
+  for (const other of options()) other.setAttribute("aria-selected", String(other === item));
   if (item) {
     $("search").setAttribute("aria-activedescendant", item.id);
     item.scrollIntoView({ block: "nearest" });
@@ -306,6 +307,7 @@ function highlight(item) {
   }
 }
 
+const options = () => [...$("results").querySelectorAll("[role=option]")];
 const highlighted = () => $("results").querySelector("[aria-selected=true]");
 
 // The previous suggestions stay up until the new ones arrive, so the list doesn't flicker.
@@ -318,7 +320,13 @@ async function search(query) {
     const body = await getJSON(`/events?${params}`);
     if (request !== searchRequest) return;
     $("search-status").textContent = body.events.length ? "" : "No events have that in their name.";
-    setResults(body.events.map(resultItem));
+    const items = body.events.map(resultItem);
+    if (body.approximate) {
+      const note = "No exact match. Closest names:";
+      items.unshift(el("li", note, { class: "note", role: "presentation" }));
+      $("search-status").textContent = note; // announced by screen readers
+    }
+    setResults(items);
   } catch (error) {
     if (request !== searchRequest) return;
     setResults([]);
@@ -424,7 +432,7 @@ document.querySelector(".finder").addEventListener("focusout", (e) => {
   if (e.relatedTarget && !e.relatedTarget.closest("#search-form")) closeResults();
 });
 $("search").addEventListener("keydown", (e) => {
-  const items = [...$("results").children];
+  const items = options();
   if (e.key === "Escape") closeResults();
   else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
     e.preventDefault(); // keep the text cursor where it is
