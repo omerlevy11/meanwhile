@@ -30,6 +30,7 @@ LON_HELP = (
     "Longitude. Values beyond ±180 wrap, so a map's raw bounds can be sent; "
     "if east is less than west after wrapping, the area crosses the antimeridian."
 )
+WORLDWIDE_REGIONS = 3
 YEAR_HELP = "Astronomical year: 0 is 1 BCE, -215 is 216 BCE."
 
 
@@ -87,7 +88,7 @@ def search_events(
     q: Annotated[
         str | None,
         Query(
-            min_length=1, max_length=200, pattern=NO_NUL, description="Text in the event's name."
+            min_length=1, max_length=200, pattern=NO_NUL, description="Text in the event's names."
         ),
     ] = None,
     from_year: Annotated[int | None, Query(description=YEAR_HELP)] = None,
@@ -138,19 +139,22 @@ def get_meanwhile(
     years: Annotated[
         int, Query(ge=0, le=100, description="Widen the period by this many years each side.")
     ] = 10,
-    per_region: Annotated[int, Query(ge=1, le=10)] = 3,
+    per_region: Annotated[int, Query(ge=1, le=10)] = 6,
 ) -> Meanwhile:
     """What else was happening elsewhere in the world at the time of this event."""
     row = queries.get_event(conn, wikidata_id)
     if row is None:
         raise HTTPException(status_code=404, detail="event not found")
     period = Period(from_year=row["earliest_year"] - years, to_year=row["latest_year"] + years)
+    # An event across much of the world has no "elsewhere": compare it with every region.
+    # One with a map location is local, even if its country (Ottoman Empire) spans three.
+    worldwide = row["lat"] is None and len(row["regions"]) >= WORLDWIDE_REGIONS
     rows = queries.meanwhile(
         conn,
         wikidata_id=wikidata_id,
         from_year=period.from_year,
         to_year=period.to_year,
-        exclude_regions=row["regions"],
+        exclude_regions=[] if worldwide else row["regions"],
         per_region=per_region,
     )
     grouped: dict[str, list[Event]] = {}

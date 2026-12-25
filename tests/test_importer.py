@@ -87,7 +87,8 @@ def test_end_date_extends_latest_year() -> None:
     assert (row["earliest_year"], row["latest_year"]) == (1914, 1918)
 
 
-def test_end_before_start_is_dropped_not_trusted() -> None:
+def test_end_before_start_skips_the_record() -> None:
+    # The Satsuma Rebellion ran from 2005 to 1877 on Wikidata.
     row = record_to_row(
         record(
             start={"time": "1918-01-01T00:00:00Z", "precision": 9, "calendar": GREGORIAN},
@@ -95,10 +96,7 @@ def test_end_before_start_is_dropped_not_trusted() -> None:
         )
     )
 
-    assert row is not None
-    assert row["end_year"] is None
-    assert row["end_precision"] is None
-    assert (row["earliest_year"], row["latest_year"]) == (1918, 1918)
+    assert row is None
 
 
 def test_unsupported_start_precision_is_skipped() -> None:
@@ -176,6 +174,15 @@ def test_import_stores_events_with_location(conn: psycopg.Connection, tmp_path: 
     assert row[2] == pytest.approx(16.1325)
     assert row[3] == pytest.approx(41.306388888)
     assert row[4] == ["Europe"]
+
+
+def test_reimport_replaces_alternative_names(conn: psycopg.Connection, tmp_path: Path) -> None:
+    migrate(conn)
+    path = tmp_path / "events.jsonl"
+    import_snapshot(conn, write_jsonl(path, [record(aliases=["Old name"])]))
+    import_snapshot(conn, write_jsonl(path, [record(aliases=["Cannae, Battle of"])]))
+
+    assert conn.execute("SELECT aliases FROM events").fetchone() == (["Cannae, Battle of"],)
 
 
 def test_import_keeps_events_without_location(conn: psycopg.Connection, tmp_path: Path) -> None:

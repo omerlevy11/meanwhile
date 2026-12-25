@@ -86,6 +86,38 @@ def test_text_needs_every_word(client: TestClient) -> None:
     assert ids(client, q="cannae drought") == []
 
 
+def test_text_finds_alternative_names(conn: psycopg.Connection, tmp_path: Path) -> None:
+    records = [
+        record(qid="Q362", label="World War II", aliases=["Second World War", "WW2"]),
+        record(qid="Q1", label="Battle of Midway"),  # a snapshot without aliases still loads
+        record(qid="Q2", label=None, aliases=["Große Hungersnot"]),
+    ]
+    with api_client(conn, tmp_path, records) as client:
+        assert ids(client, q="ww2") == ["Q362"]
+        assert ids(client, q="second world war") == ["Q362"]
+        assert ids(client, q="world war") == ["Q362"]
+        assert ids(client, q="midway") == ["Q1"]
+        assert ids(client, q="grosse") == ["Q2"]
+
+
+@pytest.mark.parametrize("text", ["wwi", "world war 1", "world war i", "WW1"])
+def test_short_words_that_match_whole_come_first(
+    conn: psycopg.Connection, tmp_path: Path, text: str
+) -> None:
+    # "wwi" also starts "WWII", and "1" starts "1939".
+    records = [
+        record(
+            qid="Q362",
+            label="World War II",
+            aliases=["WWII", "World War 2, 1939–1945", "WW1939"],
+            sitelinks=293,
+        ),
+        record(qid="Q361", label="World War I", aliases=["WWI", "World War 1", "WW1"]),
+    ]
+    with api_client(conn, tmp_path, records) as client:
+        assert ids(client, q=text) == ["Q361", "Q362"]
+
+
 def test_blank_text_is_no_filter(client: TestClient) -> None:
     assert ids(client, q="  ") == ids(client)
 

@@ -42,6 +42,7 @@ def test_migrate_twice_is_a_no_op(conn: psycopg.Connection) -> None:
         "003_search_indexes.sql",
         "004_map_index.sql",
         "005_search_text.sql",
+        "007_event_aliases.sql",
     ]
     assert second == []
 
@@ -118,7 +119,7 @@ def test_search_indexes_exist(conn: psycopg.Connection) -> None:
 
     assert sorted(name for (name,) in rows) == [
         "events_countries_search_idx",
-        "events_label_search_idx",
+        "events_names_search_idx",
         "events_period_search_idx",
         "events_rank_search_idx",
     ]

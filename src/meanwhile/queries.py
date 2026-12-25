@@ -25,10 +25,14 @@ def get_event(conn: psycopg.Connection, wikidata_id: str) -> dict[str, Any] | No
         return cursor.fetchone()
 
 
+# What a search looks through. The trigram index of migration 007 is on this expression.
+_SEARCHED_TEXT = "search_names(label, aliases)"
+
 # A word is escaped after search_text() has normalized it, because normalizing can produce
 # a pattern character (fullwidth "％" becomes "%"). _ESCAPED_LIKE takes LIKE's wildcards
 # literally; in _ESCAPED_REGEX every character that isn't a letter or digit is literal.
 _ESCAPED_LIKE = r"regexp_replace(search_text({word}), '([\\%%_])', '\\\1', 'g')"
+_SHORT_WORD = 3  # letters; a word this short starts too many others to say much
 _ESCAPED_REGEX = r"regexp_replace(search_text({word}), '([^[:alnum:]])', '\\\1', 'g')"
 
 
@@ -45,8 +49,10 @@ def search_events(
 ) -> list[dict[str, Any]]:
     """Events matching every given filter, most notable (most sitelinks) first.
 
-    Text matches names that contain each of its words, in any order. Names where every
-    word matches the start of a word come first, so "acre" finds Acre before a massacre.
+    Text matches events whose names (the label and the alternative names) contain each of
+    its words, in any order. Events where every word matches the start of a word come
+    first, so "acre" finds Acre before a massacre. Before those come events with the short
+    words as whole words, so "wwi" finds World War I before WWII.
     A period matches every event whose possible years overlap it, so imprecise
     dates ("19th century") are found by any year they could be.
     Only the filters that were given go into the SQL, so each query gets a plan
@@ -55,18 +61,25 @@ def search_events(
     conditions: list[sql.Composable] = []
     params: dict[str, Any] = {"limit": limit, "offset": offset}
     word_starts: list[sql.Composable] = []
+    short_words: list[sql.Composable] = []
     for i, word in enumerate((text or "").split()):
         placeholder = sql.Placeholder(f"word{i}")
         conditions.append(
-            sql.SQL("search_text(label) LIKE '%%' || " + _ESCAPED_LIKE + " || '%%'").format(
+            sql.SQL(_SEARCHED_TEXT + " LIKE '%%' || " + _ESCAPED_LIKE + " || '%%'").format(
                 word=placeholder
             )
         )
         word_starts.append(
-            sql.SQL(r"search_text(label) ~ ('\m' || " + _ESCAPED_REGEX + ")").format(
+            sql.SQL(_SEARCHED_TEXT + r" ~ ('\m' || " + _ESCAPED_REGEX + ")").format(
                 word=placeholder
             )
         )
+        if len(word) <= _SHORT_WORD:
+            short_words.append(
+                sql.SQL(_SEARCHED_TEXT + r" ~ ('\m' || " + _ESCAPED_REGEX + r" || '\M')").format(
+                    word=placeholder
+                )
+            )
         params[f"word{i}"] = word
     if from_year is not None:
         conditions.append(sql.SQL("latest_year >= %(from_year)s"))
@@ -81,10 +94,10 @@ def search_events(
         conditions.append(sql.SQL("countries @> ARRAY[%(country)s]::text[]"))
         params["country"] = country
     where = sql.SQL(" AND ").join(conditions) if conditions else sql.SQL("TRUE")
-    rank = (
-        sql.SQL("({}) DESC, ").format(sql.SQL(" AND ").join(word_starts))
-        if word_starts
-        else sql.SQL("")
+    rank = sql.SQL("").join(
+        sql.SQL("({}) DESC, ").format(sql.SQL(" AND ").join(matches))
+        for matches in (short_words, word_starts)
+        if matches
     )
     query = sql.SQL(
         "SELECT " + EVENT_COLUMNS + " FROM events WHERE {where}"

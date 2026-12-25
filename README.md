@@ -16,8 +16,8 @@ from the linked Wikipedia articles). Ask
 for `/?event=Q48314` and both show up next to Waterloo, with South American
 independence battles (Maipú, Boyacá, Ayacucho) and the Black War in Tasmania.
 
-The data is 11,113 events from [Wikidata](https://www.wikidata.org/): battles, sieges,
-treaties, earthquakes, eruptions, epidemics and more, from prehistory to today. Dates are
+The data is 13,000 events from [Wikidata](https://www.wikidata.org/): wars, battles, sieges,
+treaties, revolutions, earthquakes, eruptions, epidemics and more, from prehistory to today. Dates are
 never shown more precisely than the source gives them, and unknown names, dates and
 places are shown as unknown.
 
@@ -27,19 +27,19 @@ Real results from the full import (`GET /events/{id}/meanwhile`, 10 years either
 3 per region):
 
 **Battle of Zama, 15 October 202 BCE** (Africa), [`/?event=Q200056`](https://meanwhile-lovat.vercel.app/?event=Q200056)
-- Asia: Battle of Wei River (204 BCE)
-- Europe: Battle of Cynoscephalae (197 BCE), Battle of the Metaurus (207 BCE), Battle of Ilipa (206 BCE)
+- Asia: Roman–Seleucid War (192 to 188 BCE), Syrian Wars (274 to 168 BCE), Battle of the Arius (208 BCE)
+- Europe: Second Punic War (218 to 201 BCE), Macedonian Wars (214 to 148 BCE), Battle of Cynoscephalae (197 BCE)
 
 **Siege of Baghdad, 5 to 17 February 1258** (Asia), [`/?event=Q369560`](https://meanwhile-lovat.vercel.app/?event=Q369560)
-- Africa: Battle of Fariskur (6 April 1250), Battle of Salé (17 September 1260)
-- Europe: Battle of Benevento (5 March 1266), Treaty of Paris (11 December 1259), Battle of Durbe (13 July 1260)
+- Africa: Seventh Crusade (1248 to 1254), Battle of Fariskur (6 April 1250), Battle of Salé (17 September 1260)
+- Europe: Reconquista (722 to 1492), Livonian Crusade (1198 to the 1290s), Byzantine–Bulgarian Wars (680 to 1355)
 
 **1883 eruption of Krakatoa** (Asia), [`/?event=Q8094772`](https://meanwhile-lovat.vercel.app/?event=Q8094772)
-- Africa: Battle of Rorke's Drift (22 to 23 January 1879), Battle of Isandlwana (22 January 1879), Battle of Tel el-Kebir (13 September 1882)
-- Europe: Berne Convention for the Protection of Literary and Artistic Works (9 September 1886), Paris Convention for the Protection of Industrial Property (20 March 1883), Heligoland–Zanzibar Treaty (1 July 1890)
-- North America: Wounded Knee Massacre (29 December 1890), Battle of the Little Bighorn (25 June 1876), 1889–1890 pandemic (1889)
+- Africa: First Boer War (1880 to 1881), Anglo-Zulu War (1879), Mahdist War (1881 to 1899)
+- Europe: Berlin Conference (1884 to 1885), Berne Convention for the Protection of Literary and Artistic Works (9 September 1886), Serbo-Bulgarian War (1885)
+- North America: Haymarket affair (4 May 1886), Wounded Knee Massacre (29 December 1890), Battle of the Little Bighorn (25 June 1876)
 - Oceania: 1886 eruption of Mount Tarawera (10 June 1886), 1888 North Canterbury earthquake (1 September 1888), 1881 Castle Hill earthquake (5 December 1881)
-- South America: Treaty of Ancón (1883), Battle of Tacna (26 May 1880), Battle of Arica (7 June 1880)
+- South America: War of the Pacific (1879 to 1884), Conquest of the Desert (1884), War of Canudos (1893 to 1897)
 
 Older periods have fewer events with a known region, so ancient results are thinner.
 
@@ -97,9 +97,10 @@ response also carries a readable `display` date.
 - `GET /events/{id}`: one event by Wikidata ID, with its source links.
 - `GET /events?q=&from_year=&to_year=&region=&country=&limit=&offset=`: events that
   match every given filter, most notable (most Wikipedia/Wikimedia sitelinks) first.
-  - `q`: words in the event's name, in any order, ignoring case, accents and dash style
-    (`maipu` finds Maipú). Every word must match, and may match inside a longer word, but
-    names where they all match the start of a word come first. Events with no English name
+  - `q`: words in the event's names, in any order, ignoring case, accents and dash style
+    (`maipu` finds Maipú). Alternative English names count too (`ww2` finds World War II). Every word must match, and may match inside a longer word, but
+    events where they all match the start of a word come first, and before those, events where
+    words of up to three letters match whole (`wwi` finds World War I before WWII). Events with no English name
     are found only by the other filters.
   - `from_year`, `to_year`: events whose possible years overlap this period, so a
     "19th century" event (1801 to 1900) is found by any of those years. Either side
@@ -109,19 +110,22 @@ response also carries a readable `display` date.
     (e.g. `Ancient Rome`, `Italy`). Events with no known place never match these.
   - `limit` (1 to 100, default 20) and `offset`; `next_offset` is null on the last page.
 
-- `GET /events/{id}/meanwhile?years=10&per_region=3`: what else was happening at the
+- `GET /events/{id}/meanwhile?years=10&per_region=6`: what else was happening at the
   time, elsewhere in the world. It compares the event's possible years, widened by
   `years` (0 to 100) on each side, and for every other region lists the `per_region`
   (1 to 10) most notable events that overlap that period and share no region with the
   event. Limits:
-  - Regions come from Wikidata's country to continent links, so they are coarse:
+  - Regions come from the continents of an event's countries and locations on Wikidata, so they are coarse:
     Russia and Turkey count as both Europe and Asia. Sharing no region keeps Borodino
     out of Waterloo's "Asia", but also drops Manzikert (Anatolia) from Hastings'.
   - An event listed under several other regions can appear in each.
-  - 1,864 events have no region (1,280 of them do have coordinates) and are left out,
+  - 1,113 events have no region (434 of them do have coordinates) and are left out,
     because we can't say where they happened.
-  - An event that already spans many regions has few regions left to compare with, and
-    the result can be empty: Gaugamela (Africa, Asia, Europe) gets no groups.
+  - An event in three or more regions with no single map location, such as World War II,
+    has hardly any "elsewhere" left, so it is compared with every region, its own included.
+  - A local event whose countries span many regions has few regions left to compare with,
+    and the result can be empty: Gaugamela (Africa, Asia, Europe) can only get the others.
+  - Long events (the Reconquista, 722 to 1492) overlap many periods and turn up often.
 
 - `GET /map/events?west=&south=&east=&north=&from_year=&to_year=&limit=500`: events
   with a known location inside a map area and year range, as GeoJSON
@@ -136,18 +140,19 @@ curl 'localhost:8000/events?q=siege&from_year=-499&to_year=-400&limit=3'
 
 ## Indexes
 
-Measured with `EXPLAIN ANALYZE` on the full snapshot (11,113 events), PostgreSQL 18,
-time of the query's top plan node with and without the index (`migrations/003`):
+Measured with `EXPLAIN ANALYZE`, PostgreSQL 18, on the v0.1 snapshot (11,113 events), or
+the current one (13,000 events) for text search. Times are of the query's top plan node,
+with and without the index (`migrations/003`):
 
 | Index | Serves | Example | Without | With |
 |---|---|---|---|---|
 | `(sitelinks DESC, wikidata_id)` | ranking; lets a broad search stop after one page | no filters | 9.7 ms | 0.1 ms |
-| trigram GIN on `search_text(label)` (`migrations/005`) | `q` (`LIKE '%...%'`, which a btree can't serve) | `q=waterloo` | 25.3 ms | 0.1 ms |
+| trigram GIN on `search_names(label, aliases)` (`migrations/007`) | `q` (`LIKE '%...%'`, which a btree can't serve) | `q=waterloo` | 37.4 ms | 3.5 ms |
 | `(earliest_year, latest_year)` | narrow periods | 500 to 401 BCE (42 rows) | 2.1 ms | 0.3 ms |
 | GIN on `countries` | rare countries | `country=Peru` (72 rows) | 3.7 ms | 0.4 ms |
 
 A text search sorts everything it matches, so the broadest word is the slowest: `q=battle`
-(4,373 rows) takes 25 ms.
+(4,547 rows) takes 31 ms.
 
 For common filters (a busy period, `Europe`, `Japan`) the planner walks the ranking
 index and filters as it goes, which is faster than either filter index. `regions` has no
@@ -182,13 +187,20 @@ snapshot, so the import and CI never need network access. To refresh it:
 uv run python -m meanwhile fetch data/events.jsonl
 ```
 
-The fetch takes the most-linked items of eleven event types (battles, treaties, earthquakes,
-sieges, outbreaks and more), capped per type so battles don't crowd out the rest, and pages
-through the Wikidata Query Service politely.
+The fetch first takes the most-linked items of eleven exact event types (battles, treaties,
+earthquakes, sieges, outbreaks and more), capped per type so battles don't crowd out the rest.
+Then it adds the major events (20 or more sitelinks) of broader types and all their subtypes:
+wars, genocides, rebellions, attacks, disasters and so on. It pages through the Wikidata Query
+Service politely, and finishes with every event's alternative English names.
 
-`python -m meanwhile import data/events.jsonl` applies migrations and loads the snapshot in one
+Only items with a date (point in time or start time) are taken, so eras and movements such as
+the Renaissance, and events Wikidata dates another way, such as Apollo 11 (launch date), are
+not in the data.
+
+`python -m meanwhile import data/events.jsonl` applies migrations and then loads the snapshot in one
 transaction, upserting on the Wikidata ID, so running it again updates rows instead of
-duplicating them. Records whose date is coarser than a millennium are skipped and counted. The
+duplicating them. Records whose date is coarser than a millennium, or that end before they start, are
+skipped and counted. The
 import only adds and updates: an event that drops out of a newer snapshot stays in the table.
 
 ## Schema notes

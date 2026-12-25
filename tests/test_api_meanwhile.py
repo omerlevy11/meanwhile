@@ -64,7 +64,7 @@ def test_same_year_events_elsewhere_grouped_by_region_most_notable_first(
 ) -> None:
     assert groups(client, "Q179591", years=0) == {
         "Africa": ["Q16"],
-        "Asia": ["Q12", "Q11", "Q13"],
+        "Asia": ["Q12", "Q11", "Q13", "Q16"],
     }
 
 
@@ -88,6 +88,29 @@ def test_per_region_limits_each_group(client: TestClient) -> None:
         "Africa": ["Q16"],
         "Asia": ["Q12"],
     }
+
+
+def test_six_events_per_region_by_default(conn: psycopg.Connection, tmp_path: Path) -> None:
+    others = [event(f"Q{n}", -215, ["Asia"], n) for n in range(1, 9)]
+    with api_client(conn, tmp_path, [record(), *others]) as client:
+        assert groups(client, "Q179591") == {"Asia": ["Q8", "Q7", "Q6", "Q5", "Q4", "Q3"]}
+
+
+def test_event_across_most_of_the_world_is_compared_with_every_region(
+    conn: psycopg.Connection, tmp_path: Path
+) -> None:
+    # Leaving out its own regions would leave World War II with nothing to show.
+    records = [
+        event("Q362", 1940, ["Africa", "Asia", "Europe"], 293, coordinates=None),
+        event("Q3", 1940, ["Africa", "Asia", "Europe"], 1),  # one place, in a wide country
+        event("Q1", 1940, ["Europe"], 5),
+        event("Q2", 1940, ["Oceania"], 5),
+    ]
+    with api_client(conn, tmp_path, records) as client:
+        result = groups(client, "Q362")
+        assert result["Europe"] == ["Q1", "Q3"]
+        assert result["Oceania"] == ["Q2"]
+        assert groups(client, "Q3") == {"Oceania": ["Q2"]}
 
 
 def test_imprecise_event_uses_its_whole_range(client: TestClient) -> None:

@@ -8,7 +8,7 @@ from pathlib import Path
 import psycopg
 
 from meanwhile.db import migrate
-from meanwhile.fetch import EVENT_TYPES, fetch_all, write_snapshot
+from meanwhile.fetch import EVENT_TYPES, fetch_aliases, fetch_all, write_snapshot
 from meanwhile.importer import import_snapshot
 
 
@@ -31,11 +31,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"applied {len(applied)} migration(s): {', '.join(applied) or 'none'}")
     elif args.command == "fetch":
         records = fetch_all(EVENT_TYPES)
+        fetch_aliases(records)
         write_snapshot(records, args.output)
         print(f"wrote {len(records)} events to {args.output}")
     elif args.command == "import":
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
             migrate(conn)
+            conn.commit()  # a migration's table locks must not block readers during the import
             result = import_snapshot(conn, args.snapshot)
             conn.commit()
         print(f"imported {result.imported} events, skipped {result.skipped} undatable")
