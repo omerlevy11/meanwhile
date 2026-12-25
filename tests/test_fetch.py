@@ -8,10 +8,12 @@ import pytest
 
 from meanwhile.fetch import (
     EVENT_TYPES,
+    FAMOUS_EVENTS,
     EventType,
     build_query,
     fetch_aliases,
     fetch_all,
+    fetch_world_war_countries,
     merge_bindings,
     run_sparql,
     write_snapshot,
@@ -376,3 +378,57 @@ def test_a_response_cut_off_by_a_server_timeout_is_retried(monkeypatch: pytest.M
 
     assert run_sparql("SELECT 1") == []
     assert answers == []
+
+
+def test_query_can_name_its_items() -> None:
+    famous = EventType("era", limit=2, items=("Q4692", "Q2269"))
+
+    query = build_query(famous, offset=0, page_size=1000)
+
+    assert "VALUES ?e { wd:Q4692 wd:Q2269 }" in query
+    assert "?e wdt:P31" not in query  # whatever their type on Wikidata
+
+
+def test_dates_can_come_from_other_properties() -> None:
+    # Apollo 11 has a launch date and no point in time.
+    launch = EventType("space mission", limit=1, items=("Q43653",), point="P619")
+
+    query = build_query(launch, offset=0, page_size=1000)
+
+    assert "?e p:P619 ?pitSt" in query
+    assert "wdt:P619|wdt:P580" in query
+    assert "P585" not in query
+
+
+def test_famous_events_are_listed_once() -> None:
+    items = [qid for famous in FAMOUS_EVENTS for qid in famous.items]
+
+    assert len(items) == len(set(items))
+    assert all(famous.limit == len(famous.items) for famous in FAMOUS_EVENTS)
+
+
+def test_world_wars_get_the_countries_their_battles_were_in() -> None:
+    queries: list[str] = []
+
+    def fake_run(query: str) -> list[dict[str, Any]]:
+        queries.append(query)
+        return [
+            {"war": entity("Q361"), "countryLabel": lit("France")},
+            {"war": entity("Q361"), "countryLabel": lit("Belgium")},
+            {"war": entity("Q362"), "countryLabel": lit("Poland")},
+        ]
+
+    records: list[dict[str, Any]] = [
+        {"qid": "Q361", "countries": []},
+        {"qid": "Q362", "countries": ["Japan"]},
+        {"qid": "Q1", "countries": ["Italy"]},
+    ]
+    fetch_world_war_countries(records, run_query=fake_run)
+
+    assert len(queries) == 1
+    assert "wdt:P361+ ?war" in queries[0]
+    assert [record["countries"] for record in records] == [
+        ["Belgium", "France"],
+        ["Poland"],
+        ["Italy"],
+    ]

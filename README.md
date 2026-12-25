@@ -16,7 +16,7 @@ from the linked Wikipedia articles). Ask
 for `/?event=Q48314` and both show up next to Waterloo, with South American
 independence battles (Maipú, Boyacá, Ayacucho) and the Black War in Tasmania.
 
-The data is 13,000 events from [Wikidata](https://www.wikidata.org/): wars, battles, sieges,
+The data is 13,078 events from [Wikidata](https://www.wikidata.org/): wars, battles, sieges,
 treaties, revolutions, earthquakes, eruptions, epidemics and more, from prehistory to today. Dates are
 never shown more precisely than the source gives them, and unknown names, dates and
 places are shown as unknown.
@@ -150,7 +150,7 @@ response also carries a readable `display` date.
     Russia and Turkey count as both Europe and Asia. Sharing no region keeps Borodino
     out of Waterloo's "Asia", but also drops Manzikert (Anatolia) from Hastings'.
   - An event listed under several other regions can appear in each.
-  - 1,113 events have no region (434 of them do have coordinates) and are left out,
+  - 1,125 events have no region (436 of them do have coordinates) and are left out,
     because we can't say where they happened.
   - An event in three or more regions with no single map location, such as World War II,
     has hardly any "elsewhere" left, so it is compared with every region, its own included.
@@ -182,7 +182,7 @@ curl 'localhost:8000/events?q=siege&from_year=-499&to_year=-400&limit=3'
 ## Indexes
 
 Measured with `EXPLAIN ANALYZE`, PostgreSQL 18, on the v0.1 snapshot (11,113 events), or
-the current one (13,000 events) for text search. Times are of the query's top plan node,
+the previous one (13,000 events) for text search. Times are of the query's top plan node,
 with and without the index (`migrations/003`):
 
 | Index | Serves | Example | Without | With |
@@ -249,9 +249,13 @@ Then it adds the major events (20 or more sitelinks) of broader types and all th
 wars, genocides, rebellions, attacks, disasters and so on. It pages through the Wikidata Query
 Service politely, and finishes with every event's alternative English names.
 
-Only items with a date (point in time or start time) are taken, so eras and movements such as
-the Renaissance, and events Wikidata dates another way, such as Apollo 11 (launch date), are
-not in the data.
+Those rules miss some of the most famous events: eras such as the Renaissance, events Wikidata
+dates another way, such as Apollo 11 (launch date), and narrower types of treaty. So the fetch
+also takes a short hand-picked list, `FAMOUS_EVENTS` in `fetch.py`; add a Wikidata ID there for
+another one. Events with no date at all on Wikidata, such as the Trail of Tears, can't be added.
+
+The World Wars' countries are those where at least two of their battles or other parts took
+place, because Wikidata itself lists almost none for them.
 
 `python -m meanwhile import data/events.jsonl` applies migrations and then loads the snapshot in one
 transaction, upserting on the Wikidata ID, so running it again updates rows instead of

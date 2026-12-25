@@ -10,7 +10,14 @@ import psycopg
 
 from meanwhile.connections import fetch_connections, write_connections
 from meanwhile.db import migrate
-from meanwhile.fetch import EVENT_TYPES, fetch_aliases, fetch_all, write_snapshot
+from meanwhile.fetch import (
+    EVENT_TYPES,
+    FAMOUS_EVENTS,
+    fetch_aliases,
+    fetch_all,
+    fetch_world_war_countries,
+    write_snapshot,
+)
 from meanwhile.importer import import_connections, import_people, import_snapshot
 from meanwhile.people import fetch_people, write_people
 
@@ -47,7 +54,8 @@ def main(argv: list[str] | None = None) -> int:
             conn.commit()
         print(f"applied {len(applied)} migration(s): {', '.join(applied) or 'none'}")
     elif args.command == "fetch":
-        records = fetch_all(EVENT_TYPES)
+        records = fetch_all(EVENT_TYPES + FAMOUS_EVENTS)
+        fetch_world_war_countries(records)
         fetch_aliases(records)
         write_snapshot(records, args.output)
         print(f"wrote {len(records)} events to {args.output}")

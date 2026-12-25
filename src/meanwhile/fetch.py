@@ -34,16 +34,26 @@ Record = dict[str, Any]
 @dataclass(frozen=True)
 class EventType:
     name: str
-    qid: str
-    limit: int
+    qid: str = ""  # the Wikidata type; not needed when the items are named
+    limit: int = 0
     subclasses: bool = False  # also items of narrower types: a "world war" is a "war"
     min_sitelinks: int = 0
     lasting: bool = False  # took place over time, so a start and end say more than a point
+    items: tuple[str, ...] = ()  # exactly these items, whatever their type
+    # The date properties to read. A spaceflight has a launch date instead of a point in time.
+    point: str = "P585"
+    start: str = "P580"
+    end: str = "P582"
 
 
 def _major(name: str, qid: str) -> EventType:
     """Every well-known item of a broad type. The floor keeps out the long tail."""
     return EventType(name, qid, limit=2500, subclasses=True, min_sitelinks=20, lasting=True)
+
+
+def _famous(name: str, *items: str, **options: Any) -> EventType:
+    """Well-known events picked by hand, because no type or date rule finds them."""
+    return EventType(name, limit=len(items), items=items, **options)
 
 
 # The most-linked items of each type, capped so battles don't crowd out the rest, then the
@@ -89,6 +99,149 @@ EVENT_TYPES: tuple[EventType, ...] = (
     _major("historical event", "Q13418847"),
 )
 
+# Famous events the types above miss. Listing their types instead would also bring in every
+# cultural movement, law and space launch.
+# Left out because Wikidata's dates are misleading: the Age of Enlightenment (Q12539, "17th to
+# 19th century", so up to 1900), the European colonization of the Americas (Q184716, only 1492)
+# and the Council of Trent (Q172991, ended nine months too early).
+FAMOUS_EVENTS: tuple[EventType, ...] = (
+    _famous(
+        "era",
+        "Q4692",  # Renaissance
+        "Q12562",  # Reformation
+        "Q2269",  # Industrial Revolution
+        "Q213649",  # Viking Age
+        "Q745799",  # Islamic Golden Age
+        "Q10701282",  # Atlantic slave trade
+        "Q179848",  # Scramble for Africa
+        "Q193547",  # Reign of Terror
+        "Q399999",  # Prohibition in the United States
+        "Q1932",  # Space Race
+        lasting=True,
+    ),
+    _famous(
+        "era",
+        "Q11409",  # apartheid
+        "Q184725",  # Spanish Inquisition
+        "Q5086",  # Berlin Wall
+        lasting=True,
+        start="P571",  # inception
+        end="P576",  # dissolved
+    ),
+    # The event is its founding. With its end in 1946, Wikidata's "World War II led to it" would
+    # look possible.
+    _famous("founding", "Q38130", point="P571"),  # League of Nations
+    _famous(
+        "political change",
+        "Q51122",  # unification of Italy
+        "Q154705",  # unification of Germany
+        "Q56039",  # German reunification
+        "Q129053",  # Partition of India
+        "Q193155",  # Louisiana Purchase
+        "Q58715",  # Great Leap Forward
+        "Q187650",  # Great Purge
+        "Q186356",  # New Deal
+        "Q4576",  # Marshall Plan
+        "Q162401",  # Prague Spring
+        "Q48537",  # civil rights movement
+        "Q249367",  # Montgomery bus boycott
+        "Q7888194",  # Brexit
+        lasting=True,
+    ),
+    _famous("invasion", "Q1773668", lasting=True),  # Warsaw Pact invasion of Czechoslovakia
+    _famous(
+        "religious event",
+        "Q133331",  # First Council of Nicaea
+        "Q51648",  # East-West Schism
+        "Q26189",  # Western Schism
+        "Q536822",  # Diet of Worms
+        lasting=True,
+    ),
+    _famous(
+        "voyage",
+        "Q18578423",  # voyages of Christopher Columbus
+        "Q221474",  # his arrival in America
+        "Q1225170",  # Magellan's circumnavigation
+        "Q505802",  # Lewis and Clark Expedition
+        lasting=True,
+    ),
+    _famous(
+        "space mission",
+        "Q80811",  # Sputnik 1
+        "Q182524",  # Vostok 1
+        "Q43653",  # Apollo 11
+        point="P619",  # launch
+    ),
+    _famous("disaster", "Q858145"),  # Challenger
+    _famous(
+        "economic event",
+        "Q219217",  # tulip mania
+        "Q17550",  # California Gold Rush
+        "Q201684",  # Wall Street crash of 1929
+        lasting=True,
+    ),
+    _famous(
+        "conference",
+        "Q2470656",  # First Zionist Congress
+        "Q152120",  # Wannsee Conference
+        "Q150974",  # Tehran Conference
+        "Q161227",  # Yalta Conference
+        lasting=True,
+    ),
+    _famous(
+        "trial",
+        "Q219698",  # Salem witch trials
+        "Q80130",  # Nuremberg trials
+        "Q321531",  # Eichmann trial
+        lasting=True,
+    ),
+    _famous(
+        "cultural event",
+        "Q8080",  # first modern Olympics
+        "Q164815",  # Woodstock
+        lasting=True,
+    ),
+    _famous(
+        "document",
+        "Q12519",  # Magna Carta
+        "Q1061030",  # Alhambra Decree
+        "Q7813",  # Universal Declaration of Human Rights
+        point="P571",  # inception
+    ),
+    _famous(
+        "document",
+        "Q180764",  # Edict of Milan
+        "Q157506",  # Ninety-five Theses
+        "Q169759",  # Declaration of the Rights of Man and of the Citizen
+        "Q391358",  # Emancipation Proclamation
+        point="P577",  # publication
+    ),
+    _famous("document", "Q187152"),  # Balfour Declaration
+    _famous(
+        "treaty",
+        "Q154577",  # Peace of Augsburg
+        "Q150995",  # Peace of Westphalia
+        "Q217450",  # Treaty of Paris (1783)
+        "Q238262",  # Treaty of Nanjing
+        "Q122371",  # Treaty of Brest-Litovsk
+        "Q8736",  # Treaty of Versailles (1919)
+        "Q193258",  # Treaty of Lausanne
+        "Q130796",  # Molotov-Ribbentrop Pact
+        "Q171328",  # Charter of the United Nations
+        "Q877399",  # North Atlantic Treaty
+        "Q167457",  # Treaty of Rome
+        "Q309204",  # Camp David Accords
+        "Q1129412",  # Egypt-Israel peace treaty
+        "Q11146",  # Maastricht Treaty
+        "Q17013132",  # Oslo Accords
+        "Q620988",  # Israel-Jordan peace treaty
+        "Q190315",  # Dayton Agreement
+        "Q208958",  # Good Friday Agreement
+    ),
+)
+
+WORLD_WARS = ("Q361", "Q362")
+
 _POINT = re.compile(r"^Point\(\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s*\)$")
 
 
@@ -106,7 +259,11 @@ def _time_block(prop: str, var: str) -> str:
 
 def build_query(event_type: EventType, offset: int, page_size: int) -> str:
     """One page of items of a type, most-linked first, with every field we keep."""
-    type_path = "wdt:P31/wdt:P279*" if event_type.subclasses else "wdt:P31"
+    if event_type.items:
+        chosen = "VALUES ?e { " + " ".join(f"wd:{qid}" for qid in event_type.items) + " } ?e"
+    else:
+        type_path = "wdt:P31/wdt:P279*" if event_type.subclasses else "wdt:P31"
+        chosen = f"?e {type_path} wd:{event_type.qid} ;"
     floor = (
         f"\n      FILTER(?sitelinks >= {event_type.min_sitelinks})"
         if event_type.min_sitelinks
@@ -118,16 +275,16 @@ def build_query(event_type: EventType, offset: int, page_size: int) -> str:
 WHERE {{
   {{
     SELECT DISTINCT ?e ?sitelinks WHERE {{
-      ?e {type_path} wd:{event_type.qid} ; wikibase:sitelinks ?sitelinks .{floor}
-      FILTER EXISTS {{ ?e wdt:P585|wdt:P580 [] }}
+      {chosen} wikibase:sitelinks ?sitelinks .{floor}
+      FILTER EXISTS {{ ?e wdt:{event_type.point}|wdt:{event_type.start} [] }}
     }}
     ORDER BY DESC(?sitelinks) ?e
     LIMIT {page_size}
     OFFSET {offset}
   }}
-{_time_block("P585", "pit")}
-{_time_block("P580", "start")}
-{_time_block("P582", "end")}
+{_time_block(event_type.point, "pit")}
+{_time_block(event_type.start, "start")}
+{_time_block(event_type.end, "end")}
   OPTIONAL {{ ?e wdt:P625 ?coord }}
   OPTIONAL {{
     ?e wdt:P276 ?loc .
@@ -327,6 +484,33 @@ def fetch_aliases(
             names[row["e"]["value"].rsplit("/", 1)[-1]].add(row["alias"]["value"])
     for record in records:
         record["aliases"] = sorted(names[record["qid"]])
+
+
+def fetch_world_war_countries(
+    records: list[Record],
+    run_query: Callable[[str], list[Binding]] = run_sparql,
+) -> None:
+    """Set the World Wars' countries to those where their battles and other parts took place.
+
+    Wikidata's only country for World War II is Japan. A country with a single part is left
+    out: it is often a stray, such as Spain in World War I.
+    """
+    values = " ".join(f"wd:{qid}" for qid in WORLD_WARS)
+    query = f"""SELECT ?war ?countryLabel WHERE {{
+  VALUES ?war {{ {values} }}
+  ?part wdt:P361+ ?war .
+  ?part wdt:P17/rdfs:label ?countryLabel .
+  FILTER(LANG(?countryLabel) = "en")
+}}
+GROUP BY ?war ?countryLabel
+HAVING(COUNT(DISTINCT ?part) >= 2)"""
+    countries: dict[str, set[str]] = {}
+    for row in run_query(query):
+        qid = row["war"]["value"].rsplit("/", 1)[-1]
+        countries.setdefault(qid, set()).add(row["countryLabel"]["value"])
+    for record in records:
+        if record["qid"] in countries:
+            record["countries"] = sorted(countries[record["qid"]])
 
 
 def write_snapshot(records: Iterable[Record], path: Path) -> None:

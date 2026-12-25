@@ -76,7 +76,7 @@
 {"aliases": ["H. Schmidt", "Helmut Heinrich Waldemar Schmidt", "Helmut Heinrich Waldemar Schmidt", "Schmidt, Helmut Heinrich Waldemar"], "events": ["Q703378"], "name": "Helmut Schmidt", "qid": "Q2516", "sitelinks": 111}
 {"aliases": ["Dr. Helmut Kohl", "Helmut Josef Michael Kohl", "Helmut Josef Michael Kohl", "Kohl"], "events": ["Q322260"], "name": "Helmut Kohl", "qid": "Q2518", "sitelinks": 129}
 {"aliases": ["Sir Isaac Brock"], "events": ["Q26013", "Q200682", "Q2888469"], "name": "Isaac Brock", "qid": "Q2566", "sitelinks": 20}
-{"aliases": ["Walter Ernst Paul Ulbricht"], "events": ["Q157682", "Q708321"], "name": "Walter Ulbricht", "qid": "Q2628", "sitelinks": 76}
+{"aliases": ["Walter Ernst Paul Ulbricht"], "events": ["Q157682", "Q708321", "Q1773668"], "name": "Walter Ulbricht", "qid": "Q2628", "sitelinks": 76}
 {"aliases": [], "events": ["Q40625", "Q161141", "Q170306", "Q313329", "Q659410"], "name": "Friedrich Ebert", "qid": "Q2646", "sitelinks": 79}
 {"aliases": ["Hindenburg", "Paul Ludwig Hans Anton von Beneckendorff und von Hindenburg", "von Hindenburg"], "events": ["Q28205", "Q130847", "Q132568", "Q153858", "Q170306", "Q221967", "Q302625", "Q620222", "Q660655", "Q684872", "Q688339", "Q696300", "Q750567", "Q911448", "Q1130507", "Q1926157", "Q2467678", "Q4071923", "Q4376461", "Q11710499"], "name": "Paul von Hindenburg", "qid": "Q2667", "sitelinks": 109}
 {"aliases": ["Emperor Willlam", "Frederick William Victor Albert of Prussia", "Friedrich Wilhelm Emperor William II", "Friedrich Wilhelm Viktor Albert von Hohenzollern", "Friedrich Wilhelm Viktor Albrecht von Preußen", "German Emperor Wilhelm II", "Kaiser Wilhelm II", "Wilhelm II of Germany", "Wilhelm II, German Emperor", "Wilhelm II.", "William II"], "events": ["Q170306", "Q372822", "Q688339"], "name": "Wilhelm II", "qid": "Q2677", "sitelinks": 130}
@@ -297,6 +297,7 @@
 {"aliases": ["Halepli Zeki Pasha", "Zeki Baraz Kolaç", "Zeki Kolaç"], "events": ["Q165725", "Q177918", "Q2346983", "Q3392743", "Q3393985"], "name": "Zeki Kolaç", "qid": "Q27883", "sitelinks": 16}
 {"aliases": ["Miyazaki Shigezaburō", "Shigezaburo Miyazaki", "Shigezaburou Miyazaki"], "events": ["Q4871221", "Q4872294"], "name": "Shigezaburō Miyazaki", "qid": "Q28284", "sitelinks": 6}
 {"aliases": ["Francis Guise", "Francis I, Duke of Guise", "Francis de Lorraine II", "François I, Duke of Guise", "François de Lorraine Guise", "Prince of Joinville"], "events": ["Q673175", "Q751236", "Q2524228", "Q2701253", "Q2889763", "Q3485960", "Q7510354", "Q19885891"], "name": "Francis, Duke of Guise", "qid": "Q28495", "sitelinks": 38}
+{"aliases": ["Todor Hristov Zhivkov"], "events": ["Q1773668"], "name": "Todor Zhivkov", "qid": "Q28517", "sitelinks": 71}
 {"aliases": ["David H. Petraeus", "David H. Petraeus", "David Howell Petraeus", "David Howell Petraeus"], "events": ["Q326668", "Q545449", "Q1747422", "Q2068122", "Q4178089"], "name": "David Petraeus", "qid": "Q28591", "sitelinks": 52}
 {"aliases": ["Dipanagara", "Dipanegara", "Diponegoro of Yogyakarta", "Pangeran Diponegoro", "Prince Dipanegara", "Prince Diponegoro", "Raden Mas Ontowiryo"], "events": ["Q2045508"], "name": "Diponegoro", "qid": "Q28899", "sitelinks": 37}
 {"aliases": [], "events": ["Q1495944", "Q2570156"], "name": "Mykolas Sleževičius", "qid": "Q28909", "sitelinks": 16}
@@ -530,6 +531,7 @@
 {"aliases": ["Sergey Fyodorovich Akhromeyev"], "events": ["Q221382", "Q322260"], "name": "Sergey Akhromeyev", "qid": "Q48042", "sitelinks": 34}
 {"aliases": ["Grigory Ivanovich Kulik", "Hryhorii Ivanovych Kulyk"], "events": ["Q15692027"], "name": "Grigory Kulik", "qid": "Q48044", "sitelinks": 34}
 {"aliases": ["Boris Mikhailovitch Shaposhnikov", "Boris Mikhaylovich Shaposhnikov"], "events": ["Q189266"], "name": "Boris Shaposhnikov", "qid": "Q48047", "sitelinks": 48}
+{"aliases": ["Ivan Jakoebovski"], "events": ["Q1773668"], "name": "Ivan Yakubovsky", "qid": "Q48048", "sitelinks": 34}
 {"aliases": ["Kirill Semyonovich Moskalenko", "Кирилл Москаленко"], "events": ["Q38789", "Q60270", "Q130861", "Q158287", "Q313748", "Q695943", "Q1645870"], "name": "Kirill Moskalenko", "qid": "Q48053", "sitelinks": 36}
 {"aliases": ["Sergey Semyonovich Biryuzov"], "events": ["Q128160"], "name": "Sergey Biryuzov", "qid": "Q48055", "sitelinks": 39}
 {"aliases": ["Filipp Ivanovich Golikov", "Филипп Иванович Голиков"], "events": ["Q52315", "Q157873", "Q158287", "Q189266", "Q695943", "Q2606937", "Q3636512"], "name": "Filipp Golikov", "qid": "Q48074", "sitelinks": 37}
@@ -632,6 +634,7 @@
 {"aliases": ["Jose Maria Aznar", "José María Alfredo Aznar López"], "events": ["Q926905"], "name": "José María Aznar", "qid": "Q55637", "sitelinks": 75}
 {"aliases": [], "events": ["Q926905"], "name": "Aleksander Kwaśniewski", "qid": "Q55758", "sitelinks": 79}
 {"aliases": ["Boleslaw Bierut"], "events": ["Q189266", "Q422493"], "name": "Bolesław Bierut", "qid": "Q55832", "sitelinks": 56}
+{"aliases": ["Wojciech Witold Jaruzelski"], "events": ["Q1773668"], "name": "Wojciech Jaruzelski", "qid": "Q55834", "sitelinks": 89}
 {"aliases": ["Stanislaw Wojciechowski"], "events": ["Q1851730"], "name": "Stanisław Wojciechowski", "qid": "Q55844", "sitelinks": 37}
 {"aliases": ["Gim Jeong-eun", "Kim Jong Eun", "Kim Jong Woon", "Kim Jong eun", "Kim Jong un", "Kim Jong woon", "Kim Jong-Eun", "Kim Jong-Un", "Kim Jong-Woon", "Kim Jong-eun", "Kim Jong-un", "Kim Jong-woon", "Kim Jung Woon", "Kim Jung woon", "Kim Jung-Woon", "Kim Jung-eun", "Kim Jung-woon"], "events": ["Q243987"], "name": "Kim Jong-un", "qid": "Q56226", "sitelinks": 179}
 {"aliases": ["Adriaan Florenszoon Boeyens", "Hadrianus VI", "Pope Adrian VI"], "events": ["Q151663", "Q273348"], "name": "Adrian VI", "qid": "Q57087", "sitelinks": 87}
@@ -1759,6 +1762,7 @@
 {"aliases": ["Otakar II the Great", "Ottokar II the Great"], "events": ["Q696795", "Q700194", "Q2665664"], "name": "Ottokar II of Bohemia", "qid": "Q150320", "sitelinks": 49}
 {"aliases": ["Leopold Ignaz Joseph Balthasar Felician"], "events": ["Q74623", "Q150701", "Q152218", "Q595545", "Q631163", "Q646322"], "name": "Leopold I, Holy Roman Emperor", "qid": "Q150494", "sitelinks": 73}
 {"aliases": ["Otto II", "Otto II Rufus", "Otto II, Holy Roman Emperor (967-983)", "Otto II.", "Otto Rufus", "Otto the Red"], "events": ["Q703523"], "name": "Otto II", "qid": "Q150512", "sitelinks": 65}
+{"aliases": ["Alexander Dubcek"], "events": ["Q1773668"], "name": "Alexander Dubček", "qid": "Q150543", "sitelinks": 87}
 {"aliases": ["Ferdinand III"], "events": ["Q2487", "Q312212"], "name": "Ferdinand III, Holy Roman Emperor", "qid": "Q150575", "sitelinks": 65}
 {"aliases": ["Rudolf II", "Rudolf II van Habsburg", "Rudolph II"], "events": ["Q690361"], "name": "Emperor Rudolf II", "qid": "Q150586", "sitelinks": 71}
 {"aliases": ["Emperor of Germany Ferdinand II", "Ferdinand II", "Holy Roman Emperor Ferdinand II"], "events": ["Q2487", "Q1785022", "Q4822495"], "name": "Ferdinand II, Holy Roman Emperor", "qid": "Q150599", "sitelinks": 71}
@@ -1924,6 +1928,7 @@
 {"aliases": ["Wesley J. Kanne", "Wesley K. Clark", "Wesley Kanne Clark"], "events": ["Q155723", "Q190029", "Q3303959"], "name": "Wesley Clark", "qid": "Q159478", "sitelinks": 42}
 {"aliases": ["Alexander Joseph"], "events": ["Q740791", "Q1861319", "Q3658001", "Q16246888"], "name": "Alexander of Battenberg", "qid": "Q159591", "sitelinks": 44}
 {"aliases": ["Harold Godwineson", "Harold II"], "events": ["Q83224", "Q203225"], "name": "Harold Godwinson", "qid": "Q159597", "sitelinks": 76}
+{"aliases": [], "events": ["Q1773668"], "name": "Władysław Gomułka", "qid": "Q159603", "sitelinks": 55}
 {"aliases": ["Baduila", "Baduila, -552", "Totila, Gotenkönig, -552", "Totila, King of the Ostrogoths, d. 552"], "events": ["Q477973", "Q769358", "Q1895789", "Q2237629", "Q2628454", "Q3625498", "Q13554386"], "name": "Totila", "qid": "Q159707", "sitelinks": 50}
 {"aliases": ["Fritigernus"], "events": ["Q192473", "Q1366196", "Q2154977", "Q2568416", "Q9173231", "Q16207132", "Q16931381"], "name": "Fritigern", "qid": "Q159712", "sitelinks": 41}
 {"aliases": ["Emperor of Rome Flavius Honorius", "Emperor of Rome Honorius", "Emperor of the West Honorius", "Flavius Honorius", "Flavius, Emperor of Rome Honorius"], "events": ["Q762717"], "name": "Honorius", "qid": "Q159798", "sitelinks": 76}
@@ -2343,7 +2348,7 @@
 {"aliases": ["Antigonus", "Antigonus I", "Antigonus Monophthalmus"], "events": ["Q319124", "Q954968", "Q991390", "Q1407018", "Q2237664", "Q2912306"], "name": "Antigonus I Monophthalmus", "qid": "Q200401", "sitelinks": 52}
 {"aliases": ["Rauf Denktash"], "events": ["Q1050999"], "name": "Rauf Denktaş", "qid": "Q200436", "sitelinks": 58}
 {"aliases": ["Khair-Eddin Barbarossa", "Khayr al-Din"], "events": ["Q273348", "Q700893", "Q815184", "Q1054975", "Q2621537", "Q3403025", "Q4188858", "Q5245689", "Q15542964"], "name": "Hayreddin Barbarossa", "qid": "Q200582", "sitelinks": 79}
-{"aliases": ["Janos Kadar", "János Csermanek", "János József Czermanik"], "events": ["Q164348"], "name": "János Kádár", "qid": "Q200850", "sitelinks": 66}
+{"aliases": ["Janos Kadar", "János Csermanek", "János József Czermanik"], "events": ["Q164348", "Q1773668"], "name": "János Kádár", "qid": "Q200850", "sitelinks": 66}
 {"aliases": ["Marcus Statius Priscus Licinius Italicus"], "events": ["Q1192043"], "name": "Marcus Statius Priscus", "qid": "Q200929", "sitelinks": 14}
 {"aliases": ["Gaius Pescennius Niger Justus", "Pescennius Niger Justus"], "events": ["Q933963"], "name": "Pescennius Niger", "qid": "Q201053", "sitelinks": 52}
 {"aliases": ["Datu Mustapha bin Datu Harun", "Tun Datu Haji Mustapha bin Datu Harun", "Tun Mustapha"], "events": ["Q1361929"], "name": "Mustapha Harun", "qid": "Q201124", "sitelinks": 12}
@@ -2362,6 +2367,7 @@
 {"aliases": ["Thomas C. Kinkaid"], "events": ["Q249708", "Q308999", "Q371573", "Q696479", "Q699669", "Q700572", "Q717004", "Q2026016", "Q2156895", "Q13403526"], "name": "Thomas Cassin Kinkaid", "qid": "Q202365", "sitelinks": 20}
 {"aliases": ["Lansana Conte"], "events": ["Q795269", "Q1960733"], "name": "Lansana Conté", "qid": "Q202582", "sitelinks": 52}
 {"aliases": ["Muhammad ibn Abd al-Karim al-Khattabi", "Muḥammad ibn ʿAbd al-Karīm al-Khaṭṭābī"], "events": ["Q766437", "Q1138460", "Q5778556", "Q107331319"], "name": "Abd el-Krim", "qid": "Q202650", "sitelinks": 63}
+{"aliases": ["Alekseĭ Nikolaevich Kosygin", "Alexei Nikolayevich Kosygin", "Alexej Nikolaijewitsch Kossygin"], "events": ["Q1773668"], "name": "Aleksey Nikolayevich Kosygin", "qid": "Q202770", "sitelinks": 63}
 {"aliases": [], "events": ["Q33745", "Q1362053", "Q29654893"], "name": "Agis II", "qid": "Q202826", "sitelinks": 34}
 {"aliases": [], "events": ["Q1647769"], "name": "Johnson K. Duncan", "qid": "Q202854", "sitelinks": 6}
 {"aliases": ["General Charles Fleetwood", "General Sir Charles Fleetwood"], "events": ["Q1116626"], "name": "Charles Fleetwood", "qid": "Q203007", "sitelinks": 10}
@@ -2378,7 +2384,7 @@
 {"aliases": ["Rodion Yakovlevich Malinovsky"], "events": ["Q128160", "Q155103", "Q155995", "Q157445", "Q189266", "Q220602", "Q311765", "Q313836", "Q582953", "Q653470", "Q695943", "Q698170", "Q701719", "Q717146", "Q1241187", "Q1322868", "Q2889816", "Q3937377", "Q4084470", "Q4321178", "Q4331407", "Q4859251", "Q6165880"], "name": "Rodion Malinovsky", "qid": "Q204338", "sitelinks": 58}
 {"aliases": [], "events": ["Q298864", "Q1359641", "Q2888250"], "name": "Guglielmo Pepe", "qid": "Q204375", "sitelinks": 22}
 {"aliases": ["Alfonso d'Alburquerque", "Alfonso de Alburquerque"], "events": ["Q4110453"], "name": "Afonso de Albuquerque", "qid": "Q204397", "sitelinks": 69}
-{"aliases": [], "events": ["Q28365", "Q223220", "Q551888", "Q1429804", "Q2912306"], "name": "Antipater", "qid": "Q204760", "sitelinks": 47}
+{"aliases": [], "events": ["Q28365", "Q223220", "Q551888", "Q1429804", "Q2912306"], "name": "Antipater", "qid": "Q204760", "sitelinks": 48}
 {"aliases": ["Miguel de la Torre y Pando, conde de Torrepando"], "events": ["Q8934", "Q388210"], "name": "Miguel de la Torre y Pando", "qid": "Q204946", "sitelinks": 11}
 {"aliases": ["Gaspard de Coligny"], "events": ["Q591727", "Q673175", "Q751236", "Q1042049", "Q7885742", "Q16677037"], "name": "Gaspard II de Coligny", "qid": "Q204975", "sitelinks": 43}
 {"aliases": ["Tamrat Layne", "Tamrat Layne Admassu"], "events": ["Q257724"], "name": "Tamirat Layne", "qid": "Q205069", "sitelinks": 13}
@@ -2438,7 +2444,7 @@
 {"aliases": [], "events": ["Q221382"], "name": "Ivars Godmanis", "qid": "Q210822", "sitelinks": 38}
 {"aliases": ["Dió Brando"], "events": ["Q593267", "Q636771", "Q828435", "Q1308854"], "name": "Pedro de Alvarado", "qid": "Q210900", "sitelinks": 48}
 {"aliases": ["Dominus Noster Magnus Maximus Pius Felix Augustus", "Emperor Flavius Clemens Maximus, Governor of Britain 370, Emperor of Rome 383", "Macsen Wledig", "Maximianus"], "events": ["Q389540"], "name": "Magnus Maximus", "qid": "Q211396", "sitelinks": 50}
-{"aliases": [], "events": ["Q319124", "Q1330607"], "name": "Antiochus I Soter", "qid": "Q211488", "sitelinks": 52}
+{"aliases": [], "events": ["Q319124", "Q1330607"], "name": "Antiochus I Soter", "qid": "Q211488", "sitelinks": 53}
 {"aliases": ["Leo Phokas"], "events": ["Q2237307"], "name": "Leo Phokas the Younger", "qid": "Q211644", "sitelinks": 20}
 {"aliases": ["King Peter I of Serbia", "King Peter of Serbia", "King Peter the Liberator", "Peter I", "Peter I, King of Serbia"], "events": ["Q177918", "Q184183", "Q841559", "Q2258726"], "name": "Peter I of Serbia", "qid": "Q211827", "sitelinks": 53}
 {"aliases": [], "events": ["Q849474"], "name": "Shalmaneser III", "qid": "Q211928", "sitelinks": 46}
@@ -2945,6 +2951,7 @@
 {"aliases": ["Arrhidaios", "Arridaios", "Philip Arrhidaeus", "Philippos Arrhidaios"], "events": ["Q2912306"], "name": "Philip III of Macedon", "qid": "Q295530", "sitelinks": 48}
 {"aliases": ["A. Szański", "Edouard Rydz-Śmigły", "Eduard Rydz-Śmigły", "Edward Rydz", "Edward Rydz Smigly", "Edward Rydz Śmigły", "Edward Rydz-Smigly", "Edward Smigly Rydz", "Edward Smigly-Rydz", "Edward Śmigły Rydz", "Edward Śmigły-Rydz", "Rydz-Smigly", "Rydz-Śmigły", "Smigly-Rydz", "Śmigły-Rydz"], "events": ["Q150812", "Q186284", "Q821283", "Q842774", "Q1135598", "Q2305266", "Q2479606", "Q2600516", "Q7931177"], "name": "Edward Rydz-Śmigły", "qid": "Q295688", "sitelinks": 49}
 {"aliases": ["Nawabzada Liaquat Ali Khan,", "Quaid e Millat.", "Shaheed e Millat"], "events": ["Q652285"], "name": "Liaquat Ali Khan", "qid": "Q295713", "sitelinks": 62}
+{"aliases": ["Nikolai Viktorovich Podgorny"], "events": ["Q1773668"], "name": "Mykola Pidhornyi", "qid": "Q295781", "sitelinks": 49}
 {"aliases": ["Chuichi Nagumo", "Chuuichi Nagumo"], "events": ["Q52418", "Q173034", "Q217145", "Q696168", "Q696479", "Q696557", "Q699669", "Q700705", "Q757871", "Q1759161"], "name": "Chūichi Nagumo", "qid": "Q295839", "sitelinks": 44}
 {"aliases": ["Afonso III"], "events": ["Q25446956"], "name": "Afonso III of Portugal", "qid": "Q295850", "sitelinks": 52}
 {"aliases": ["Aleksander Lebed", "Aleksandr Ivanovich Lebed"], "events": ["Q285280", "Q4087298"], "name": "Alexander Lebed", "qid": "Q295898", "sitelinks": 47}
@@ -3071,7 +3078,7 @@
 {"aliases": ["Cincinnatus", "Lucius Quinctius"], "events": ["Q2705449"], "name": "Cincinnatus", "qid": "Q309637", "sitelinks": 43}
 {"aliases": [], "events": ["Q2542852"], "name": "Demetrius II Nicator", "qid": "Q309719", "sitelinks": 38}
 {"aliases": ["Igor Nikolaevich Smirnov", "Igor Nikolayevich Smirnov"], "events": ["Q221382", "Q285280", "Q4087298"], "name": "Igor Smirnov", "qid": "Q309832", "sitelinks": 37}
-{"aliases": ["Ludvik Svoboda"], "events": ["Q60270", "Q2602629"], "name": "Ludvík Svoboda", "qid": "Q310000", "sitelinks": 55}
+{"aliases": ["Ludvik Svoboda"], "events": ["Q60270", "Q1773668", "Q2602629"], "name": "Ludvík Svoboda", "qid": "Q310000", "sitelinks": 55}
 {"aliases": ["Teias"], "events": ["Q477973", "Q769358", "Q1137764"], "name": "Teia", "qid": "Q310031", "sitelinks": 34}
 {"aliases": ["\"Chinese\" Gordon", "C. G. Gordon", "Chinese Gordon", "Ge Deng", "General Charles George Gordon", "Gordon Pasha", "Gordon of Khartoum", "Major-General Charles George Gordon, CB", "cha er si‧ qiao zhi ‧ ge deng", "charles george gordon"], "events": ["Q31944", "Q192408", "Q815159", "Q815216"], "name": "Charles George Gordon", "qid": "Q310035", "sitelinks": 49}
 {"aliases": ["John Balliol", "John Balliol, King of Scotland", "John de Baliol", "Toom Tabard"], "events": ["Q1509663", "Q3242848"], "name": "John of Scotland", "qid": "Q310065", "sitelinks": 46}
@@ -3171,7 +3178,7 @@
 {"aliases": ["Philippe Leclerc De Hautecloque"], "events": ["Q696835", "Q714684", "Q1154689", "Q2616448"], "name": "Philippe Leclerc de Hauteclocque", "qid": "Q312391", "sitelinks": 41}
 {"aliases": ["Phraates IV"], "events": ["Q1192043"], "name": "Phraates IV of Parthia", "qid": "Q312430", "sitelinks": 41}
 {"aliases": ["Vologases I"], "events": ["Q500409", "Q1192043", "Q1533828"], "name": "Vologases I of Parthia", "qid": "Q312446", "sitelinks": 40}
-{"aliases": ["Andrei Antonovich Grechko"], "events": ["Q60270", "Q157682", "Q322607", "Q695943", "Q700960", "Q2889816"], "name": "Andrei Grechko", "qid": "Q312495", "sitelinks": 46}
+{"aliases": ["Andrei Antonovich Grechko"], "events": ["Q60270", "Q157682", "Q322607", "Q695943", "Q700960", "Q1773668", "Q2889816"], "name": "Andrei Grechko", "qid": "Q312495", "sitelinks": 46}
 {"aliases": ["Count Boris Petrovich Sheremetev"], "events": ["Q151616", "Q152486", "Q155726", "Q447901", "Q481518", "Q620947", "Q633067", "Q663359", "Q694883", "Q704567", "Q846708"], "name": "Boris Sheremetev", "qid": "Q312536", "sitelinks": 32}
 {"aliases": ["Varahagiri Venkata Giri"], "events": ["Q979845"], "name": "V. V. Giri", "qid": "Q312557", "sitelinks": 63}
 {"aliases": ["Butcher of the Somme", "Douglas Haig, Earl Haig", "Field Marshal Douglas Haig, 1st Earl Haig"], "events": ["Q132568", "Q152008", "Q221891", "Q239255", "Q426227", "Q654374", "Q750567", "Q911448", "Q1063735", "Q1088364", "Q1096151", "Q1130507", "Q1144824", "Q1245157", "Q1417205", "Q1989637", "Q1992231", "Q1998995", "Q2005867", "Q2053030", "Q2331555", "Q2455332", "Q2889700", "Q3381142", "Q3636304", "Q3636540", "Q3953976", "Q4871545", "Q4872076", "Q4872828", "Q5454155"], "name": "Douglas Haig, 1st Earl Haig", "qid": "Q312564", "sitelinks": 51}
@@ -4452,6 +4459,7 @@
 {"aliases": ["Comte Erich Johnson Dahlberg", "Eric Jönson Dahlbergh", "Erich Johnson, comte Dahlberg", "Erik Dahlberg", "Erik Dahlbergh Jönsson", "Erik Jönsson", "Erik Jönsson Dahlberg", "Erik Jönsson, grefve Dahlberg", "Erik Jönsson, greve Dahlberg"], "events": ["Q815200", "Q10488994"], "name": "Erik Dahlbergh", "qid": "Q434533", "sitelinks": 23}
 {"aliases": ["Catherine-Dominique de Perignon"], "events": ["Q1194172", "Q3486014", "Q16209172"], "name": "Catherine-Dominique Pérignon", "qid": "Q434541", "sitelinks": 29}
 {"aliases": [], "events": ["Q4850939"], "name": "Arnaldo Forlani", "qid": "Q434786", "sitelinks": 45}
+{"aliases": ["Jozef Cyrankiewicz", "Józef Adam Zygmunt Cyrankiewicz"], "events": ["Q1773668"], "name": "Józef Cyrankiewicz", "qid": "Q434797", "sitelinks": 35}
 {"aliases": [], "events": ["Q635533"], "name": "Vo Chi Cong", "qid": "Q434894", "sitelinks": 32}
 {"aliases": ["Marin Falier", "Marin Faliero", "Marino Faliero"], "events": ["Q27465472"], "name": "Marino Faliero", "qid": "Q434940", "sitelinks": 26}
 {"aliases": ["Luc Simeon Auguste Dagobert"], "events": ["Q2406754"], "name": "Luc Siméon Auguste Dagobert", "qid": "Q435077", "sitelinks": 11}
@@ -5370,9 +5378,11 @@
 {"aliases": ["Bela Miklos"], "events": ["Q60270", "Q2311171"], "name": "Béla Miklós", "qid": "Q555615", "sitelinks": 28}
 {"aliases": ["Ferdinand Catlos"], "events": ["Q163780", "Q189266", "Q1150620"], "name": "Ferdinand Čatloš", "qid": "Q555656", "sitelinks": 21}
 {"aliases": [], "events": ["Q475678"], "name": "Miguel Treviño Morales", "qid": "Q555661", "sitelinks": 13}
+{"aliases": ["Oldrich Cernik"], "events": ["Q1773668"], "name": "Oldřich Černík", "qid": "Q555701", "sitelinks": 22}
 {"aliases": [], "events": ["Q33933"], "name": "Wadie Haddad", "qid": "Q555902", "sitelinks": 23}
 {"aliases": ["Augustin Ehrensvard", "Augustin, greve Ehrensvärd", "Field Marshal, Greve Augustin Ehrensvärd, 1.Baron of Kirkniemi, 1.Greve of Kulosaari"], "events": ["Q16246530"], "name": "Augustin Ehrensvärd", "qid": "Q555926", "sitelinks": 18}
 {"aliases": [], "events": ["Q221519"], "name": "Phin Choonhavan", "qid": "Q556635", "sitelinks": 10}
+{"aliases": ["Dobri Marinov Dzhurov"], "events": ["Q1773668"], "name": "Dobri Dzhurov", "qid": "Q556785", "sitelinks": 10}
 {"aliases": [], "events": ["Q212220"], "name": "Ivan Sratsimir of Bulgaria", "qid": "Q556835", "sitelinks": 31}
 {"aliases": [], "events": ["Q668577", "Q1500532"], "name": "Louis, Count of Vendôme", "qid": "Q556852", "sitelinks": 25}
 {"aliases": ["Smedley D. Butler", "Smedley Darlington Butler"], "events": ["Q3636296"], "name": "Smedley Butler", "qid": "Q556880", "sitelinks": 33}
@@ -6200,6 +6210,7 @@
 {"aliases": ["Wong Kuen"], "events": ["Q1141614"], "name": "Huang Quan", "qid": "Q706004", "sitelinks": 11}
 {"aliases": ["Conrad Emil Lambert Helfrich", "Conrad Emil Lambert Helfrich"], "events": ["Q698226"], "name": "Conrad Helfrich", "qid": "Q706168", "sitelinks": 15}
 {"aliases": ["Duanqirui", "General Duan Qirui", "Zhengdaolaoren", "Zhiquan"], "events": ["Q2081446", "Q4872769"], "name": "Duan Qirui", "qid": "Q706172", "sitelinks": 34}
+{"aliases": [], "events": ["Q1773668"], "name": "Marian Spychalski", "qid": "Q706178", "sitelinks": 25}
 {"aliases": [], "events": ["Q500409"], "name": "Artavasdes I of Media Atropatene", "qid": "Q706206", "sitelinks": 15}
 {"aliases": ["Gaius Laelius C.f."], "events": ["Q1353773", "Q1660792", "Q2888065"], "name": "Gaius Laelius", "qid": "Q706305", "sitelinks": 20}
 {"aliases": [], "events": ["Q626796", "Q696448", "Q697247", "Q699096", "Q709421", "Q717809", "Q15896860"], "name": "Tang Enbo", "qid": "Q706433", "sitelinks": 17}
@@ -6715,7 +6726,7 @@
 {"aliases": ["Ubaidullah Akhund"], "events": ["Q2888881", "Q12302518"], "name": "Obaidullah Akhund", "qid": "Q764159", "sitelinks": 16}
 {"aliases": ["Don Luis Francesco de Benavides y Carrillo de Toledo, 5.Marqués de Fromista", "Luis Benavides, marqués de Caracena", "Luis Francisco de Benavides Carrillo de Toledo", "Luis de Benavides Carrillo", "Luis de Benavides Carrillo de Toledo"], "events": ["Q617333", "Q1501724", "Q1526883", "Q2889383"], "name": "Luis de Benavides Carrillo, Marquis of Caracena", "qid": "Q764596", "sitelinks": 12}
 {"aliases": ["César de Choiseul Du Plessis-Praslin", "Duc De Choiseul Caesar", "marshal du Plessis-Praslin"], "events": ["Q617333"], "name": "Caesar, duc de Choiseul", "qid": "Q764696", "sitelinks": 10}
-{"aliases": ["Brezhnev", "Leonid Ilyich Brezhnev"], "events": ["Q8740", "Q83085", "Q244932", "Q856670"], "name": "Leonid Brezhnev", "qid": "Q765165", "sitelinks": 140}
+{"aliases": ["Brezhnev", "Leonid Ilyich Brezhnev"], "events": ["Q8740", "Q83085", "Q244932", "Q856670", "Q1773668"], "name": "Leonid Brezhnev", "qid": "Q765165", "sitelinks": 140}
 {"aliases": ["Pierre-Louis Prieur", "Prieur de la Marne"], "events": ["Q829443"], "name": "Pierre Louis Prieur", "qid": "Q765725", "sitelinks": 14}
 {"aliases": [], "events": ["Q636365", "Q3636579"], "name": "Ippolito d'Este", "qid": "Q765798", "sitelinks": 23}
 {"aliases": ["Bela Kovacs"], "events": ["Q164348"], "name": "Béla Kovács", "qid": "Q766435", "sitelinks": 15}
@@ -7067,6 +7078,7 @@
 {"aliases": ["Colonel Fiqri Dine"], "events": ["Q74109"], "name": "Fiqri Dine", "qid": "Q897703", "sitelinks": 17}
 {"aliases": [], "events": ["Q74109"], "name": "Ekrem Libohova", "qid": "Q897707", "sitelinks": 16}
 {"aliases": [], "events": ["Q4111833"], "name": "Branimir Glavaš", "qid": "Q898543", "sitelinks": 13}
+{"aliases": [], "events": ["Q1773668"], "name": "Lajos Czinege", "qid": "Q900041", "sitelinks": 12}
 {"aliases": ["Lt. Gen. Dan Shomron"], "events": ["Q33933", "Q49105"], "name": "Dan Shomron", "qid": "Q901545", "sitelinks": 20}
 {"aliases": ["Macario Sakay y de León"], "events": ["Q214456", "Q422082"], "name": "Macario Sakay", "qid": "Q903326", "sitelinks": 17}
 {"aliases": ["Hidayatullah Badri"], "events": ["Q2888881"], "name": "Gul Agha Sherzai", "qid": "Q903527", "sitelinks": 15}
@@ -9238,6 +9250,7 @@
 {"aliases": ["Tygyn"], "events": ["Q735349"], "name": "Tygyn Darkhan", "qid": "Q2029828", "sitelinks": 13}
 {"aliases": ["Anatoly Ilyich Gekker"], "events": ["Q60963", "Q2015687", "Q3196988", "Q4496258"], "name": "Anatoli Gekker", "qid": "Q2029992", "sitelinks": 11}
 {"aliases": ["Domingo Dulce", "Domingo Dulce y Garay, 1st Marquis of Castell-Florite"], "events": ["Q184637"], "name": "Domingo Dulce, 1st Marquis of Castell-Florite", "qid": "Q2030009", "sitelinks": 8}
+{"aliases": [], "events": ["Q1773668"], "name": "Florian Siwicki", "qid": "Q2031145", "sitelinks": 11}
 {"aliases": ["Shahin"], "events": ["Q2326099", "Q4870314"], "name": "Shahin Vahmanzadegan", "qid": "Q2031268", "sitelinks": 13}
 {"aliases": [], "events": ["Q645776"], "name": "Oscar Traynor", "qid": "Q2032993", "sitelinks": 7}
 {"aliases": [], "events": ["Q210354"], "name": "Bobrok", "qid": "Q2033112", "sitelinks": 10}
@@ -9264,6 +9277,7 @@
 {"aliases": [], "events": ["Q1143044", "Q1846216", "Q10939819"], "name": "Hoshina Masatoshi", "qid": "Q2040645", "sitelinks": 7}
 {"aliases": ["Adilgerei Magomedovich Magomedtagirov", "Adilgerey Magomedovich Magomedtagirov"], "events": ["Q643925"], "name": "Adilgerei Magomedtagirov", "qid": "Q2041851", "sitelinks": 5}
 {"aliases": [], "events": ["Q163476", "Q4871672", "Q4871687", "Q4872517", "Q5036984"], "name": "Giorgi Saakadze", "qid": "Q2042235", "sitelinks": 25}
+{"aliases": ["Martin Dzur"], "events": ["Q1773668"], "name": "Martin Dzúr", "qid": "Q2042307", "sitelinks": 13}
 {"aliases": [], "events": ["Q475678"], "name": "Mariano Francisco Saynez Mendoza", "qid": "Q2042859", "sitelinks": 6}
 {"aliases": ["Buşatlı Mustafa Paşa", "Mustafa Pasha Bushatli"], "events": ["Q182062", "Q2584330", "Q4127950"], "name": "Buşatlı Mustafa Paşa", "qid": "Q2042959", "sitelinks": 10}
 {"aliases": ["Mikhail Dmitrievich Velikanov"], "events": ["Q60963"], "name": "Mikhail Velikanov", "qid": "Q2043018", "sitelinks": 7}
@@ -9779,7 +9793,7 @@
 {"aliases": ["Cristobal Mendoza"], "events": ["Q8934"], "name": "Cristóbal de Mendoza", "qid": "Q2497553", "sitelinks": 23}
 {"aliases": [], "events": ["Q6541032"], "name": "Philipp Kleffel", "qid": "Q2497629", "sitelinks": 13}
 {"aliases": ["Francisco Linares Alcantara", "Francisco de Paula Linares Alcántara"], "events": ["Q28663968"], "name": "Francisco Linares Alcántara", "qid": "Q2497665", "sitelinks": 19}
-{"aliases": ["Den dypsindige Godfredsdotter", "Sigfrido"], "events": ["Q939211"], "name": "Sigurd Hring", "qid": "Q2498418", "sitelinks": 21}
+{"aliases": ["Sigfrido"], "events": ["Q939211"], "name": "Sigurd Hring", "qid": "Q2498418", "sitelinks": 21}
 {"aliases": ["Filips Graaf van Hohenlohe-Neuenstein"], "events": ["Q2621821", "Q4870969", "Q13568719"], "name": "Philip of Hohenlohe-Neuenstein", "qid": "Q2499141", "sitelinks": 11}
 {"aliases": [], "events": ["Q763428", "Q2742323"], "name": "Angelo Sanudo", "qid": "Q2499264", "sitelinks": 12}
 {"aliases": [], "events": ["Q152486"], "name": "Semen Paliy", "qid": "Q2499411", "sitelinks": 9}
@@ -12171,6 +12185,7 @@
 {"aliases": [], "events": ["Q709370", "Q14565619"], "name": "Dmitry Grigorievich Ponomarev", "qid": "Q4371961", "sitelinks": 6}
 {"aliases": ["Aleksandr Nikolayevich Postnikov-Streltsov"], "events": ["Q849563"], "name": "Alexander Postnikov", "qid": "Q4374246", "sitelinks": 7}
 {"aliases": ["David Powell Price"], "events": ["Q815197"], "name": "David Price", "qid": "Q4376401", "sitelinks": 4}
+{"aliases": [], "events": ["Q1773668"], "name": "Konstantin Provalov", "qid": "Q4379594", "sitelinks": 6}
 {"aliases": [], "events": ["Q4087409", "Q16246888"], "name": "Kosta Protić", "qid": "Q4381809", "sitelinks": 14}
 {"aliases": ["Semyon Andreevich Pugachov"], "events": ["Q255352", "Q760629", "Q19910623"], "name": "Semyon Pugachov", "qid": "Q4383282", "sitelinks": 6}
 {"aliases": [], "events": ["Q1272132", "Q1327790", "Q1626369"], "name": "Alexander McDowell McCook", "qid": "Q4383537", "sitelinks": 8}
@@ -15015,6 +15030,7 @@
 {"aliases": ["Takahashi Deishu", "Takahashi Deishuu"], "events": ["Q1193959"], "name": "Takahashi Deishū", "qid": "Q11671385", "sitelinks": 4}
 {"aliases": ["Antonio Soto Canalejo"], "events": ["Q6553389"], "name": "Antonio Soto", "qid": "Q11679885", "sitelinks": 9}
 {"aliases": ["John Reynolds (Roundhead)"], "events": ["Q369291"], "name": "John Reynolds", "qid": "Q11685214", "sitelinks": 2}
+{"aliases": [], "events": ["Q1773668"], "name": "Bolesław Chocha", "qid": "Q11688534", "sitelinks": 7}
 {"aliases": [], "events": ["Q113621"], "name": "Cyril Clowes", "qid": "Q11700921", "sitelinks": 6}
 {"aliases": [], "events": ["Q815108"], "name": "Salvador Sediles Moreno", "qid": "Q11703498", "sitelinks": 6}
 {"aliases": [], "events": ["Q2435832"], "name": "Jan Karnkowski", "qid": "Q11718731", "sitelinks": 2}
