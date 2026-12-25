@@ -53,7 +53,7 @@ Requires Docker, or Python 3.12 with [uv](https://docs.astral.sh/uv/).
 docker compose up --build        # API on http://localhost:8000, PostGIS on 5432
 curl localhost:8000/health
 docker compose exec app uv run --no-sync python -m meanwhile import data/events.jsonl \
-  --people data/people.jsonl --connections data/connections.jsonl
+  --people data/people.jsonl --connections data/connections.jsonl --causes data/causes.jsonl
 
 uv sync                          # local tooling
 docker compose up -d --wait db
@@ -69,8 +69,8 @@ The app is set up for [Vercel](https://vercel.com/docs/frameworks/backend/fastap
 [Neon](https://neon.com/) Postgres database (PostGIS included), both in Frankfurt
 (`vercel.json`). It needs one environment variable, `DATABASE_URL`, which Neon's Vercel
 integration sets. Each production build applies pending migrations and imports
-`data/events.jsonl`, `data/people.jsonl` and `data/connections.jsonl` before the new version
-goes live; preview builds leave the database alone.
+`data/events.jsonl`, `data/people.jsonl`, `data/connections.jsonl` and `data/causes.jsonl` before
+the new version goes live; preview builds leave the database alone.
 
 ## Meanwhile page
 
@@ -89,7 +89,8 @@ events of the snapshot without an English article show Wikidata's short descript
 
 **How it connects** shows what the event was part of, what led to it, what it led to, the events
 just before and after it in the same war or campaign, and the best known events in it. About half
-of the events have connections; for the others the section is left out.
+of the events have connections; for the others the section is left out. A cause or a result taken from
+Wikipedia comes with the sentence that states it and a link to the article.
 
 `/map` shows every event with a known location in the chosen years, with a year slider
 (801 BCE to 2025) and a "give or take" range. Click a dot for the event and its Meanwhile
@@ -162,8 +163,10 @@ response also carries a readable `display` date.
   - `part_of`: what it belongs to, the shortest first (Waterloo: the Hundred Days, then the
     Napoleonic Wars). `parts`: the `parts` (1 to 1,000) most notable events that belong directly
     to it, in order of time, out of `parts_total`.
-  - `causes`, `results`, `before`, `after`: as Wikidata states them. It has few of these (about
-    170 causes and 190 "followed by" for all events), so an empty list doesn't mean there were none.
+  - `causes`, `results`: as Wikidata states them (about 170 for all events), and as Wikipedia does
+    (`data/causes.jsonl`). Those from Wikipedia have a `quote`: the sentence (`text`), the `article`
+    and its `url`; for the others it is null. An empty list doesn't mean there were none.
+  - `before`, `after`: as Wikidata states them, about 190 for all events.
   - `neighbors`: the two closest events on each side, by start date, that belong to the same
     event (`within`). Only events whose dates put them clearly before or after count.
   - Events with no English name are left out.
@@ -242,6 +245,14 @@ from either side, and guesses none. When a battle is part of a campaign that isn
 is connected to the war that campaign was part of. Connections that the years contradict (a battle
 after its war ended) or that are stated in both directions are dropped. The import replaces all
 connections with the file's.
+
+`data/causes.jsonl` adds causes that English Wikipedia states. A script collected the sentences with a
+causal phrase ("led to", "in response to") and a link to another event of the snapshot from the
+articles of the 1,000 or so best known events, in December 2026. Claude read each one and kept those
+where the sentence itself says that one event led to the other, whether as a fact or as the view of
+those it names. The sentence is stored with the link, so anyone can judge it. The file isn't generated
+again by a command: to add a cause, add a line with the Wikidata IDs of the `cause` and the `effect`,
+the `article` and the `quote`.
 
 The fetch of the events first takes the most-linked items of eleven exact event types (battles, treaties,
 earthquakes, sieges, outbreaks and more), capped per type so battles don't crowd out the rest.
@@ -322,6 +333,9 @@ Migrations are plain SQL files applied in order by `python -m meanwhile migrate`
 - Explanations: introductions of [Wikipedia](https://en.wikipedia.org/) articles by their
   contributors, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They are
   shown with a link to the article and the license, and are not stored in this repository.
+- Sentences quoted in `data/causes.jsonl`: from the [Wikipedia](https://en.wikipedia.org/) article named
+  on each line, by its contributors, under
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), without their links and footnotes.
 - People: names from Wikidata (CC0). Who commanded where was read from the infoboxes of
   [English Wikipedia](https://en.wikipedia.org/) articles, whose text is available under
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); no article text is copied.

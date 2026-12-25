@@ -46,6 +46,7 @@ def test_migrate_twice_is_a_no_op(conn: psycopg.Connection) -> None:
         "007_event_aliases.sql",
         "008_people.sql",
         "009_event_connections.sql",
+        "010_connection_quotes.sql",
     ]
     assert second == []
 

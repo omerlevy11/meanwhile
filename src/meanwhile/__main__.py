@@ -18,7 +18,12 @@ from meanwhile.fetch import (
     fetch_world_war_countries,
     write_snapshot,
 )
-from meanwhile.importer import import_connections, import_people, import_snapshot
+from meanwhile.importer import (
+    import_causes,
+    import_connections,
+    import_people,
+    import_snapshot,
+)
 from meanwhile.people import fetch_people, write_people
 
 
@@ -45,6 +50,9 @@ def main(argv: list[str] | None = None) -> int:
     load.add_argument("--people", type=Path, help="also load who led in them: data/people.jsonl")
     load.add_argument(
         "--connections", type=Path, help="also load how they are connected: data/connections.jsonl"
+    )
+    load.add_argument(
+        "--causes", type=Path, help="also load causes stated by Wikipedia: data/causes.jsonl"
     )
     args = parser.parse_args(argv)
 
@@ -76,12 +84,15 @@ def main(argv: list[str] | None = None) -> int:
             result = import_snapshot(conn, args.snapshot)
             loaded = import_people(conn, args.people) if args.people else None
             connected = import_connections(conn, args.connections) if args.connections else None
+            caused = import_causes(conn, args.causes) if args.causes else None
             conn.commit()
         print(f"imported {result.imported} events, skipped {result.skipped} undatable")
         if loaded is not None:
             print(f"imported {loaded} people")
         if connected is not None:
             print(f"imported {connected} connections")
+        if caused is not None:
+            print(f"imported {caused} causes")
     return 0
 
 

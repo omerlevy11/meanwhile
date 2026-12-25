@@ -36,6 +36,7 @@ def test_migrate_command_applies_and_commits(monkeypatch: pytest.MonkeyPatch) ->
             "007_event_aliases.sql",
             "008_people.sql",
             "009_event_connections.sql",
+            "010_connection_quotes.sql",
         ]
     finally:
         reset()
@@ -113,6 +114,10 @@ def test_import_command_migrates_and_loads_snapshot(
         encoding="utf-8",
     )
     people = write_jsonl(tmp_path / "people.jsonl", [person()])
+    causes = write_jsonl(
+        tmp_path / "causes.jsonl",
+        [{"cause": "Q185736", "effect": "Q179591", "article": "Hannibal", "quote": "It did."}],
+    )
     connections = tmp_path / "connections.jsonl"
     connections.write_text(
         '{"from": "Q179591", "kind": "part_of", "to": "Q185736"}\n', encoding="utf-8"
@@ -122,14 +127,17 @@ def test_import_command_migrates_and_loads_snapshot(
     try:
         assert main(["import", str(snapshot)]) == 0
         options = ["--people", str(people), "--connections", str(connections)]
+        options += ["--causes", str(causes)]
         assert main(["import", str(snapshot), *options]) == 0
 
         with psycopg.connect(TEST_DATABASE_URL) as conn:
             rows = conn.execute("SELECT wikidata_id, start_year FROM events ORDER BY 1").fetchall()
             led = conn.execute("SELECT event_id, person_id FROM event_people").fetchall()
-            links = conn.execute("SELECT from_event, to_event FROM event_connections").fetchall()
+            links = conn.execute(
+                "SELECT kind, from_event, to_event FROM event_connections ORDER BY kind"
+            ).fetchall()
         assert rows == [("Q179591", -215), ("Q185736", -217)]
         assert led == [("Q179591", "Q36456")]
-        assert links == [("Q179591", "Q185736")]
+        assert links == [("cause", "Q185736", "Q179591"), ("part_of", "Q179591", "Q185736")]
     finally:
         reset()

@@ -4158,9 +4158,6 @@
 {"from": "Q3080936", "kind": "part_of", "to": "Q178810"}
 {"from": "Q3080946", "kind": "part_of", "to": "Q1348955"}
 {"from": "Q3080960", "kind": "part_of", "to": "Q83085"}
-{"from": "Q3088733", "kind": "part_of", "to": "Q295875"}
-{"from": "Q3088733", "kind": "part_of", "to": "Q877399"}
-{"from": "Q3088733", "kind": "part_of", "to": "Q5474897"}
 {"from": "Q3090571", "kind": "part_of", "to": "Q737542"}
 {"from": "Q3090571", "kind": "precedes", "to": "Q2888057"}
 {"from": "Q3097919", "kind": "part_of", "to": "Q40949"}

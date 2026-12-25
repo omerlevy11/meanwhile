@@ -16,6 +16,8 @@ from meanwhile.fetch import Binding, run_sparql
 from meanwhile.importer import record_to_row
 
 BATCH_SIZE = 500
+# A country is part of its treaties and alliances, but what happened in it isn't.
+COUNTRY_TYPES = "wd:Q6256 wd:Q3624078 wd:Q3024240"  # country, sovereign state, historical country
 MAX_MISSING_LEVELS = 3  # how many wholes in a row may be missing from our data
 
 
@@ -56,7 +58,8 @@ def _statements(
         query = (
             'SELECT ?e ?p ?other WHERE { hint:Query hint:optimizer "None" . '
             f"VALUES ?e {{ {items} }} VALUES ?p {{ {wanted} }} "
-            "?e ?p ?other . FILTER(isIRI(?other)) }"
+            "?e ?p ?other . FILTER(isIRI(?other)) FILTER NOT EXISTS { "
+            f"VALUES ?country {{ {COUNTRY_TYPES} }} ?other wdt:P31 ?country }} }}"
         )
         for row in run_query(query):
             item, prop, other = (row[k]["value"].rsplit("/", 1)[-1] for k in ("e", "p", "other"))
