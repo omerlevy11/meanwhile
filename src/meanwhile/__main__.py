@@ -12,6 +12,7 @@ from meanwhile.connections import fetch_connections, write_connections
 from meanwhile.db import migrate
 from meanwhile.fetch import EVENT_TYPES, fetch_aliases, fetch_all, write_snapshot
 from meanwhile.importer import import_connections, import_snapshot
+from meanwhile.people import fetch_people, write_people
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,6 +26,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     connect.add_argument("events", type=Path, help="JSONL file to read, e.g. data/events.jsonl")
     connect.add_argument("output", type=Path, help="JSONL file to write: data/connections.jsonl")
+    leaders = commands.add_parser(
+        "fetch-people", help="find who led in each event of a snapshot, from Wikipedia and Wikidata"
+    )
+    leaders.add_argument("events", type=Path, help="JSONL file to read, e.g. data/events.jsonl")
+    leaders.add_argument("output", type=Path, help="JSONL file to write, e.g. data/people.jsonl")
     load = commands.add_parser(
         "import", help="apply migrations, then upsert a snapshot into the database"
     )
@@ -49,6 +55,11 @@ def main(argv: list[str] | None = None) -> int:
             connections = fetch_connections(json.loads(line) for line in handle if line.strip())
         write_connections(connections, args.output)
         print(f"wrote {len(connections)} connections to {args.output}")
+    elif args.command == "fetch-people":
+        with args.events.open(encoding="utf-8") as handle:
+            people = fetch_people(json.loads(line) for line in handle if line.strip())
+        write_people(people, args.output)
+        print(f"wrote {len(people)} people to {args.output}")
     elif args.command == "import":
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
             migrate(conn)
