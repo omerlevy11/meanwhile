@@ -74,7 +74,9 @@ integration sets. Each production build applies pending migrations and imports
 
 Open http://localhost:8000/ to search for an event and see what else was happening
 elsewhere at the time, on a map and grouped by region. Suggestions appear as you type, from
-the second letter; pick one with a click, a tap or the arrow keys and Enter. Link straight to one with
+the second letter; pick one with a click, a tap or the arrow keys and Enter. The country and year boxes narrow
+the search, or list the most notable events there and then with no text at all; years may be
+BCE (`500 BCE`). Link straight to one with
 `/?event=Q48314` (Battle of Waterloo). With no event in the address the page opens on
 Waterloo.
 
@@ -113,6 +115,9 @@ response also carries a readable `display` date.
     South America. `country`: an exact country name as Wikidata labels it
     (e.g. `Ancient Rome`, `Italy`). Events with no known place never match these.
   - `limit` (1 to 100, default 20) and `offset`; `next_offset` is null on the last page.
+
+- `GET /countries`: every name the `country` filter accepts, with its number of events,
+  most first.
 
 - `GET /events/{id}/meanwhile?years=10&per_region=3`: what else was happening at the
   time, elsewhere in the world. It compares the event's possible years, widened by

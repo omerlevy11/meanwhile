@@ -219,6 +219,17 @@ def similar_events(
         return cursor.fetchall()
 
 
+def countries(conn: psycopg.Connection) -> list[dict[str, Any]]:
+    """Every country name in the data with its number of events, most events first."""
+    with conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(
+            "SELECT country AS name, count(*) AS events"
+            " FROM events CROSS JOIN LATERAL unnest(countries) AS c(country)"
+            " GROUP BY country ORDER BY count(*) DESC, country"
+        )
+        return cursor.fetchall()
+
+
 # For each region, the most notable events whose
 # possible years overlap the period and that share no region with the event
 # itself (so a battle in Russia, tagged Europe and Asia, is not "elsewhere" from

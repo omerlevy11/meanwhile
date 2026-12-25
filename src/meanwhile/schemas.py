@@ -58,6 +58,11 @@ class SearchResults(BaseModel):
     )
 
 
+class Country(BaseModel):
+    name: str
+    events: int
+
+
 class Period(BaseModel):
     from_year: int
     to_year: int

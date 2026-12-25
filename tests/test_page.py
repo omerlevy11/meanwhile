@@ -38,6 +38,16 @@ def test_search_box_is_a_combobox_with_a_list_of_suggestions(client: TestClient)
     assert re.search(r'<ul id="results"[^>]*role="listbox"', page)
 
 
+def test_search_can_be_narrowed_by_country_and_years(client: TestClient) -> None:
+    page = client.get("/").text
+
+    form = re.search(r'<form id="search-form".*?</form>', page, re.S)
+    assert form
+    for name in ("country", "from-year", "to-year"):
+        assert re.search(rf'<input id="{name}"[^>]*aria-label="', form.group())
+    assert "/countries" in page
+
+
 def test_page_never_injects_data_as_html(client: TestClient) -> None:
     # Labels come from Wikidata; the page must only ever set them as text.
     assert "innerHTML" not in client.get("/").text

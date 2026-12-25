@@ -12,6 +12,7 @@ from psycopg_pool import ConnectionPool
 
 from meanwhile import queries
 from meanwhile.schemas import (
+    Country,
     Event,
     Meanwhile,
     Period,
@@ -134,6 +135,12 @@ def search_events(
         next_offset=offset + limit if len(rows) > limit else None,
         approximate=approximate,
     )
+
+
+@app.get("/countries", response_model=list[Country])
+def list_countries(conn: Conn) -> list[Country]:
+    """The names the `country` filter accepts, those with the most events first."""
+    return [Country(**row) for row in queries.countries(conn)]
 
 
 @app.get("/events/{wikidata_id}", response_model=Event)

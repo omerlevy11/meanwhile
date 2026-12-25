@@ -15,8 +15,11 @@
   header { display: grid; grid-template-columns: auto minmax(0, 520px); justify-content: space-between;
            align-items: end; gap: 16px 40px; padding: 28px clamp(16px, 4vw, 48px) 20px; }
   .tagline { margin: 8px 0 0; color: var(--muted); max-width: 34ch; }
-  .finder { position: relative; }
-  .finder form { display: flex; gap: 8px; }
+  .search-area { position: relative; }
+  .search-row { display: flex; gap: 8px; }
+  .filters { display: grid; gap: 8px; margin-top: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .finder .filters input { width: 100%; padding: 8px; }
+  .finder .filters input::placeholder { font-size: .8em; }
   .finder input { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 10px;
                   background: var(--surface); border: 1px solid var(--line); }
   .finder input::placeholder { color: var(--muted); }
@@ -27,7 +30,7 @@
   .try button { background: none; border: 0; padding: 0; cursor: pointer;
                 color: var(--text); text-decoration: underline; text-underline-offset: 3px;
                 text-decoration-color: var(--line); }
-  #results { position: absolute; z-index: 2000; left: 0; right: 0; top: 52px; margin: 0; padding: 6px;
+  #results { position: absolute; z-index: 2000; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px;
              list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
              box-shadow: 0 18px 40px rgba(0, 0, 0, .45); max-height: 60vh; overflow: auto; }
   #results:empty { display: none; }
@@ -85,13 +88,26 @@
     </nav>
   </div>
   <div class="finder">
-    <form id="search-form" role="search">
-      <input id="search" type="search" name="q" placeholder="Search events, like Waterloo" required
-             maxlength="200" autocomplete="off" aria-label="Search events by name" role="combobox"
-             aria-autocomplete="list" aria-expanded="false" aria-controls="results">
-      <button type="submit">Search</button>
-    </form>
-    <ul id="results" role="listbox" aria-label="Matching events"></ul>
+    <div class="search-area">
+      <form id="search-form" role="search">
+        <div class="search-row">
+          <input id="search" type="search" name="q" placeholder="Search events, like Waterloo"
+                 maxlength="200" autocomplete="off" aria-label="Search events by name" role="combobox"
+                 aria-autocomplete="list" aria-expanded="false" aria-controls="results">
+          <button type="submit">Search</button>
+        </div>
+        <div class="filters">
+          <input id="country" list="countries" maxlength="200" autocomplete="off"
+                 placeholder="Country" aria-label="Only events in this country">
+          <input id="from-year" maxlength="10" autocomplete="off"
+                 placeholder="From year" aria-label="From year, like 1789 or 500 BCE">
+          <input id="to-year" maxlength="10" autocomplete="off"
+                 placeholder="To year" aria-label="To year, like 1799 or 400 BCE">
+        </div>
+        <datalist id="countries"></datalist>
+      </form>
+      <ul id="results" role="listbox" aria-label="Matching events"></ul>
+    </div>
     <p id="search-status" role="status"></p>
     <p class="try">Try
       <button type="button" data-event="Q48314">Waterloo, 1815</button>
@@ -310,16 +326,69 @@ function highlight(item) {
 const options = () => [...$("results").querySelectorAll("[role=option]")];
 const highlighted = () => $("results").querySelector("[aria-selected=true]");
 
+// The names the country filter accepts, fetched when someone first goes to it.
+let countryNames = null;
+function loadCountries() {
+  countryNames ??= getJSON("/countries").then((countries) => {
+    $("countries").replaceChildren(...countries.map(({ name }) => el("option", null, { value: name })));
+    return countries.map(({ name }) => name);
+  }).catch((error) => {
+    countryNames = null; // try again next time
+    throw error;
+  });
+  return countryNames;
+}
+
+// "1815" is 1815 and "216 BCE" is -215, as the API counts years. NaN if it isn't a year.
+function parseYear(text) {
+  const match = /^([0-9]{1,4})\s*(bce?|ce|ad)?$/i.exec(text.replaceAll(".", ""));
+  const year = match ? Number(match[1]) : 0;
+  if (!year) return NaN;
+  return /^b/i.test(match[2] ?? "") ? 1 - year : year;
+}
+
+const withoutAccents = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+// What the form asks for, as API parameters, or null when that is nothing yet.
+// Throws an Error worth showing when a filter makes no sense.
+async function searchParams() {
+  const value = (id) => $(id).value.trim();
+  const params = new URLSearchParams();
+  if (value("country")) {
+    const typed = withoutAccents(value("country"));
+    const country = (await loadCountries()).find((name) => withoutAccents(name) === typed);
+    if (!country) throw new Error("Pick a country from the list that appears as you type.");
+    params.set("country", country);
+  }
+  const from = value("from-year") ? parseYear(value("from-year")) : null;
+  const to = value("to-year") ? parseYear(value("to-year")) : null;
+  if (Number.isNaN(from) || Number.isNaN(to)) throw new Error("Write years like 1815 or 500 BCE.");
+  if (from !== null && to !== null && from > to) throw new Error("The first year is after the last one.");
+  if (from !== null) params.set("from_year", from);
+  if (to !== null) params.set("to_year", to);
+  const query = value("search");
+  if (![...params].length && query.length < MIN_LETTERS) return null;
+  if (query) params.set("q", query);
+  params.set("limit", "8");
+  return params;
+}
+
+// While someone is still typing, a filter that makes no sense yet only closes the list.
 // The previous suggestions stay up until the new ones arrive, so the list doesn't flicker.
-async function search(query) {
+async function search({ typing = false } = {}) {
   clearTimeout(typingTimer);
   const request = ++searchRequest;
   if (!$("results").children.length) $("search-status").textContent = "Searching…";
   try {
-    const params = new URLSearchParams({ q: query, limit: "8" });
+    const params = await searchParams().catch((error) => {
+      if (typing) return null;
+      throw error;
+    });
+    if (request !== searchRequest) return;
+    if (!params) return closeResults();
     const body = await getJSON(`/events?${params}`);
     if (request !== searchRequest) return;
-    $("search-status").textContent = body.events.length ? "" : "No events have that in their name.";
+    $("search-status").textContent = body.events.length ? "" : "No events match that.";
     const items = body.events.map(resultItem);
     if (body.approximate) {
       const note = "No exact match. Closest names:";
@@ -410,16 +479,24 @@ function eventFromUrl() {
 
 $("search-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const query = $("search").value.trim();
-  if (query) search(query);
+  search();
 });
-$("search").addEventListener("input", () => {
+$("search-form").addEventListener("input", () => {
   clearTimeout(typingTimer);
-  const query = $("search").value.trim();
   highlight(null); // Enter now means the new text, not an option from the old list
-  if (query.length < MIN_LETTERS) closeResults();
-  else typingTimer = setTimeout(() => search(query), TYPING_PAUSE_MS);
+  typingTimer = setTimeout(() => search({ typing: true }), TYPING_PAUSE_MS);
 });
+$("country").addEventListener("focus", () => loadCountries().catch(() => {})); // searchParams() reports it
+// Leaving a filter says it is finished, so now is the time to explain a problem with it.
+for (const id of ["country", "from-year", "to-year"]) {
+  $(id).addEventListener("change", () => {
+    // After the current events, because the focusout that comes with this one clears the message.
+    searchParams().catch((error) => setTimeout(() => {
+      closeResults();
+      $("search-status").textContent = error.message;
+    }));
+  });
+}
 function closeResults() {
   clearTimeout(typingTimer);
   searchRequest++; // a search still in flight must not reopen the list
@@ -431,10 +508,10 @@ document.addEventListener("click", (e) => { if (!e.target.closest(".finder")) cl
 document.querySelector(".finder").addEventListener("focusout", (e) => {
   if (e.relatedTarget && !e.relatedTarget.closest("#search-form")) closeResults();
 });
+$("search-form").addEventListener("keydown", (e) => { if (e.key === "Escape") closeResults(); });
 $("search").addEventListener("keydown", (e) => {
   const items = options();
-  if (e.key === "Escape") closeResults();
-  else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
     e.preventDefault(); // keep the text cursor where it is
     // Position -1 is the search box itself, between the last option and the first.
     const step = e.key === "ArrowDown" ? 1 : -1;
