@@ -26,12 +26,12 @@ places are shown as unknown.
 Real results from the full import (`GET /events/{id}/meanwhile`, 10 years either side,
 3 per region):
 
-**Battle of Zama, 15 October 202 BCE** (Africa), [`/?event=Q200056`](https://meanwhile-lovat.vercel.app/?event=Q200056)
+**Battle of Zama, 19 October 202 BCE** (Africa), [`/?event=Q200056`](https://meanwhile-lovat.vercel.app/?event=Q200056)
 - Asia: Roman–Seleucid War (192 to 188 BCE), Syrian Wars (274 to 168 BCE), Battle of the Arius (208 BCE)
 - Europe: Second Punic War (218 to 201 BCE), Macedonian Wars (214 to 148 BCE), Battle of Cynoscephalae (197 BCE)
 
-**Siege of Baghdad, 5 to 17 February 1258** (Asia), [`/?event=Q369560`](https://meanwhile-lovat.vercel.app/?event=Q369560)
-- Africa: Seventh Crusade (1248 to 1254), Battle of Fariskur (6 April 1250), Battle of Salé (17 September 1260)
+**Siege of Baghdad, 29 January to 10 February 1258** (Asia), [`/?event=Q369560`](https://meanwhile-lovat.vercel.app/?event=Q369560)
+- Africa: Seventh Crusade (1248 to 1254), Battle of Fariskur (6 April 1250), Battle of Salé (10 September 1260)
 - Europe: Reconquista (722 to 1492), Livonian Crusade (1198 to the 1290s), Byzantine–Bulgarian Wars (680 to 1355)
 
 **1883 eruption of Krakatoa** (Asia), [`/?event=Q8094772`](https://meanwhile-lovat.vercel.app/?event=Q8094772)
@@ -235,8 +235,11 @@ forcing them into a `date` column:
   ([Help:Dates](https://www.wikidata.org/wiki/Help:Dates)): decades run 1880-1889, centuries
   and millennia are ordinal, so "1850, century" means the 19th century, 1801 to 1900. BCE
   periods mirror that (the 1st century BCE is 100 to 1 BCE).
-- **Calendar.** Wikidata records whether a date is Julian or Gregorian; the start date's
-  calendar is kept as given, not converted.
+- **Calendar.** Days before 15 October 1582 that Wikidata marks as Julian are stored in the
+  Julian calendar, as history books give them (Hastings: 14 October 1066). The query service
+  returns them converted to Gregorian, so the import converts them back. Later days are all
+  Gregorian, so the October Revolution is on 7 November 1917 and the Gunpowder Plot on
+  15 November 1605 (5 November in England's calendar then). `calendar` describes the start date.
 - **Unknown stays unknown.** Location is nullable, and so is `label`: about 370 events have no
   English label on Wikidata, and the QID is not passed off as a name. `countries` and `regions`
   are arrays that can be empty: Wikidata often lists both a modern and a historical country

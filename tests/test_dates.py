@@ -50,6 +50,43 @@ def test_julian_calendar_is_recorded() -> None:
     assert date.calendar is Calendar.JULIAN
 
 
+@pytest.mark.parametrize(
+    ("from_wikidata", "original"),
+    [
+        ("1066-10-20T00:00:00Z", (1066, 10, 14)),  # Battle of Hastings
+        ("1415-11-03T00:00:00Z", (1415, 10, 25)),  # Battle of Agincourt
+        ("-0215-07-29T00:00:00Z", (-215, 8, 2)),  # Battle of Cannae
+        ("-0043-03-13T00:00:00Z", (-43, 3, 15)),  # Ides of March
+        ("1101-01-05T00:00:00Z", (1100, 12, 29)),  # the year can change too
+        ("1500-03-10T00:00:00Z", (1500, 2, 29)),  # a leap day only the Julian calendar has
+        ("1582-10-14T00:00:00Z", (1582, 10, 4)),  # its last day
+    ],
+)
+def test_julian_days_are_converted_back(from_wikidata: str, original: tuple[int, int, int]) -> None:
+    # The query service returns every full date converted to the Gregorian calendar.
+    date = parse_wikidata_time(from_wikidata, 11, JULIAN)
+
+    assert (date.year, date.month, date.day) == original
+    assert date.calendar is Calendar.JULIAN
+
+
+def test_julian_months_and_years_are_not_converted() -> None:
+    # The query service converts only full dates: these are still as entered.
+    month = parse_wikidata_time("1293-08-01T00:00:00Z", 10, JULIAN)
+    year = parse_wikidata_time("1274-01-01T00:00:00Z", 9, JULIAN)
+
+    assert (month.year, month.month, month.day) == (1293, 8, None)
+    assert (year.year, year.month, year.day) == (1274, None, None)
+
+
+def test_modern_julian_days_stay_gregorian() -> None:
+    # The October Revolution: 25 October in Russia, 7 November everywhere else.
+    date = parse_wikidata_time("1917-11-07T00:00:00Z", 11, JULIAN)
+
+    assert (date.year, date.month, date.day) == (1917, 11, 7)
+    assert date.calendar is Calendar.GREGORIAN
+
+
 def test_missing_calendar_is_unknown() -> None:
     date = parse_wikidata_time("1402-07-29T00:00:00Z", 11, None)
 
