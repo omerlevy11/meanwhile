@@ -12,9 +12,11 @@ from psycopg_pool import ConnectionPool
 
 from meanwhile import queries
 from meanwhile.schemas import (
+    Connections,
     Country,
     Event,
     Meanwhile,
+    Neighbors,
     Period,
     RegionEvents,
     SearchResults,
@@ -189,6 +191,49 @@ def get_meanwhile(
         period=period,
         regions=[RegionEvents(region=r, events=events) for r, events in grouped.items()],
     )
+
+
+@app.get("/events/{wikidata_id}/connections", response_model=Connections)
+def get_connections(
+    conn: Conn,
+    wikidata_id: Annotated[str, Path(pattern=WIKIDATA_ID, examples=["Q48314"])],
+    parts: Annotated[int, Query(ge=1, le=1000, description="The most parts to return.")] = 8,
+) -> Connections:
+    """What the event is part of, what led to it, what it led to, and what belongs to it."""
+    if queries.get_event(conn, wikidata_id) is None:
+        raise HTTPException(status_code=404, detail="event not found")
+    linked: dict[str, list[Event]] = {}
+    for row in queries.linked_events(conn, wikidata_id):
+        linked.setdefault(row["link"], []).append(event_from_row(row))
+    wholes = queries.wholes(conn, wikidata_id)
+    part_rows = queries.parts(conn, wikidata_id, limit=parts)
+    return Connections(
+        part_of=[event_from_row(row) for row in wholes],
+        causes=linked.get("causes", []),
+        results=linked.get("results", []),
+        before=linked.get("before", []),
+        after=linked.get("after", []),
+        neighbors=_neighbors(conn, wikidata_id, wholes),
+        parts=[event_from_row(row) for row in part_rows],
+        parts_total=part_rows[0]["total"] if part_rows else 0,
+    )
+
+
+def _neighbors(
+    conn: psycopg.Connection, wikidata_id: str, wholes: list[dict[str, Any]]
+) -> Neighbors | None:
+    """Within the closest whole that has any."""
+    for whole in wholes:
+        if not whole["direct"]:
+            continue
+        rows = queries.neighbors(conn, wikidata_id, within=whole["wikidata_id"], each_side=2)
+        if rows:
+            return Neighbors(
+                within=event_from_row(whole),
+                before=[event_from_row(row) for row in rows if row["side"] == "before"],
+                after=[event_from_row(row) for row in rows if row["side"] == "after"],
+            )
+    return None
 
 
 class GeoJSONResponse(JSONResponse):

@@ -124,11 +124,13 @@ FAMOUS_EVENTS: tuple[EventType, ...] = (
         "Q11409",  # apartheid
         "Q184725",  # Spanish Inquisition
         "Q5086",  # Berlin Wall
-        "Q38130",  # League of Nations
         lasting=True,
         start="P571",  # inception
         end="P576",  # dissolved
     ),
+    # The event is its founding. With its end in 1946, Wikidata's "World War II led to it" would
+    # look possible.
+    _famous("founding", "Q38130", point="P571"),  # League of Nations
     _famous(
         "political change",
         "Q51122",  # unification of Italy

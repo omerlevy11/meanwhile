@@ -52,7 +52,8 @@ Requires Docker, or Python 3.12 with [uv](https://docs.astral.sh/uv/).
 ```sh
 docker compose up --build        # API on http://localhost:8000, PostGIS on 5432
 curl localhost:8000/health
-docker compose exec app uv run --no-sync python -m meanwhile import data/events.jsonl
+docker compose exec app uv run --no-sync python -m meanwhile import data/events.jsonl \
+  --connections data/connections.jsonl
 
 uv sync                          # local tooling
 docker compose up -d --wait db
@@ -68,7 +69,7 @@ The app is set up for [Vercel](https://vercel.com/docs/frameworks/backend/fastap
 [Neon](https://neon.com/) Postgres database (PostGIS included), both in Frankfurt
 (`vercel.json`). It needs one environment variable, `DATABASE_URL`, which Neon's Vercel
 integration sets. Each production build applies pending migrations and imports
-`data/events.jsonl` before the new version goes live; preview builds leave the database alone.
+`data/events.jsonl` and `data/connections.jsonl` before the new version goes live; preview builds leave the database alone.
 
 ## Meanwhile page
 
@@ -84,6 +85,10 @@ Each event opens with an explanation: the introduction of its English Wikipedia 
 paragraph shown and the rest behind **Read more**. The visitor's browser loads it from Wikipedia
 when the event is opened, so nothing is stored here and events added later get one too. The 1,187
 events of the snapshot without an English article show Wikidata's short description, if there is one.
+
+**How it connects** shows what the event was part of, what led to it, what it led to, the events
+just before and after it in the same war or campaign, and the best known events in it. About half
+of the events have connections; for the others the section is left out.
 
 `/map` shows every event with a known location in the chosen years, with a year slider
 (801 BCE to 2025) and a "give or take" range. Click a dot for the event and its Meanwhile
@@ -146,6 +151,16 @@ response also carries a readable `display` date.
     and the result can be empty: Gaugamela (Africa, Asia, Europe) can only get the others.
   - Long events (the Reconquista, 722 to 1492) overlap many periods and turn up often.
 
+- `GET /events/{id}/connections?parts=8`: how the event is connected to others.
+  - `part_of`: what it belongs to, the shortest first (Waterloo: the Hundred Days, then the
+    Napoleonic Wars). `parts`: the `parts` (1 to 1,000) most notable events that belong directly
+    to it, in order of time, out of `parts_total`.
+  - `causes`, `results`, `before`, `after`: as Wikidata states them. It has few of these (about
+    120 causes and 170 "followed by" for all events), so an empty list doesn't mean there were none.
+  - `neighbors`: the two closest events on each side, by start date, that belong to the same
+    event (`within`). Only events whose dates put them clearly before or after count.
+  - Events with no English name are left out.
+
 - `GET /map/events?west=&south=&east=&north=&from_year=&to_year=&limit=500`: events
   with a known location inside a map area and year range, as GeoJSON
   (`application/geo+json`), most notable first. Longitudes beyond ±180 wrap, so a map's
@@ -207,7 +222,19 @@ snapshot, so the import and CI never need network access. To refresh it:
 uv run python -m meanwhile fetch data/events.jsonl
 ```
 
-The fetch first takes the most-linked items of eleven exact event types (battles, treaties,
+Connections between the events have their own file, also from Wikidata. Refresh it after the events:
+
+```sh
+uv run python -m meanwhile fetch-connections data/events.jsonl data/connections.jsonl
+```
+
+It keeps Wikidata's statements that an event is part of, was caused by, or followed another one,
+from either side, and guesses none. When a battle is part of a campaign that isn't in the data, it
+is connected to the war that campaign was part of. Connections that the years contradict (a battle
+after its war ended) or that are stated in both directions are dropped. The import replaces all
+connections with the file's.
+
+The fetch of the events first takes the most-linked items of eleven exact event types (battles, treaties,
 earthquakes, sieges, outbreaks and more), capped per type so battles don't crowd out the rest.
 Then it adds the major events (20 or more sitelinks) of broader types and all their subtypes:
 wars, genocides, rebellions, attacks, disasters and so on. It pages through the Wikidata Query
