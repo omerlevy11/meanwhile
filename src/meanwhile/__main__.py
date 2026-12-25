@@ -1,6 +1,7 @@
 """Command line entry point: python -m meanwhile <command>."""
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -17,6 +18,7 @@ from meanwhile.fetch import (
     write_snapshot,
 )
 from meanwhile.importer import import_snapshot
+from meanwhile.people import fetch_people, write_people
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,6 +27,11 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("migrate", help="apply pending database migrations")
     fetch = commands.add_parser("fetch", help="download events from Wikidata into a snapshot")
     fetch.add_argument("output", type=Path, help="JSONL file to write, e.g. data/events.jsonl")
+    leaders = commands.add_parser(
+        "fetch-people", help="find who led in each event of a snapshot, from Wikipedia and Wikidata"
+    )
+    leaders.add_argument("events", type=Path, help="JSONL file to read, e.g. data/events.jsonl")
+    leaders.add_argument("output", type=Path, help="JSONL file to write, e.g. data/people.jsonl")
     load = commands.add_parser(
         "import", help="apply migrations, then upsert a snapshot into the database"
     )
@@ -42,6 +49,11 @@ def main(argv: list[str] | None = None) -> int:
         fetch_aliases(records)
         write_snapshot(records, args.output)
         print(f"wrote {len(records)} events to {args.output}")
+    elif args.command == "fetch-people":
+        with args.events.open(encoding="utf-8") as handle:
+            people = fetch_people(json.loads(line) for line in handle if line.strip())
+        write_people(people, args.output)
+        print(f"wrote {len(people)} people to {args.output}")
     elif args.command == "import":
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
             migrate(conn)

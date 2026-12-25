@@ -58,6 +58,24 @@ def test_fetch_command_writes_snapshot(monkeypatch: pytest.MonkeyPatch, tmp_path
     )
 
 
+def test_fetch_people_command_reads_events_and_writes_people(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import meanwhile.__main__ as cli
+
+    monkeypatch.setattr(
+        cli,
+        "fetch_people",
+        lambda events: [{"qid": "Q517", "events": [event["qid"] for event in events]}],
+    )
+    events, target = tmp_path / "events.jsonl", tmp_path / "people.jsonl"
+    events.write_text('{"qid": "Q48314"}\n', encoding="utf-8")
+
+    assert main(["fetch-people", str(events), str(target)]) == 0
+
+    assert target.read_text(encoding="utf-8") == '{"events": ["Q48314"], "qid": "Q517"}\n'
+
+
 def test_import_command_migrates_and_loads_snapshot(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
