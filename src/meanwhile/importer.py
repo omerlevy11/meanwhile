@@ -162,3 +162,29 @@ def import_snapshot(conn: psycopg.Connection, path: Path) -> ImportResult:
     with conn.cursor() as cursor:
         cursor.executemany(_UPSERT, rows)
     return ImportResult(imported=len(rows), skipped=skipped)
+
+
+def import_connections(conn: psycopg.Connection, path: Path) -> int:
+    """Replace all connections with a JSONL file's. Runs in the caller's transaction.
+
+    Import the events first: a connection to an event that isn't in the database is left out.
+    """
+    connections = []
+    with path.open(encoding="utf-8") as handle:
+        for number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+                connections.append((record["kind"], record["from"], record["to"]))
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(f"{path}: line {number}: malformed record: {error!r}") from error
+    with conn.cursor() as cursor:
+        cursor.execute("DELETE FROM event_connections")
+        cursor.executemany(
+            "INSERT INTO event_connections (kind, from_event, to_event)"
+            " SELECT %s, a.wikidata_id, b.wikidata_id FROM events AS a, events AS b"
+            " WHERE a.wikidata_id = %s AND b.wikidata_id = %s",
+            connections,
+        )
+        return max(cursor.rowcount, 0)

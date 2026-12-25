@@ -1,15 +1,17 @@
 """Command line entry point: python -m meanwhile <command>."""
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
 
 import psycopg
 
+from meanwhile.connections import fetch_connections, write_connections
 from meanwhile.db import migrate
 from meanwhile.fetch import EVENT_TYPES, fetch_aliases, fetch_all, write_snapshot
-from meanwhile.importer import import_snapshot
+from meanwhile.importer import import_connections, import_snapshot
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -18,10 +20,18 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("migrate", help="apply pending database migrations")
     fetch = commands.add_parser("fetch", help="download events from Wikidata into a snapshot")
     fetch.add_argument("output", type=Path, help="JSONL file to write, e.g. data/events.jsonl")
+    connect = commands.add_parser(
+        "fetch-connections", help="find how the events of a snapshot are connected, from Wikidata"
+    )
+    connect.add_argument("events", type=Path, help="JSONL file to read, e.g. data/events.jsonl")
+    connect.add_argument("output", type=Path, help="JSONL file to write: data/connections.jsonl")
     load = commands.add_parser(
         "import", help="apply migrations, then upsert a snapshot into the database"
     )
     load.add_argument("snapshot", type=Path, help="JSONL file to load, e.g. data/events.jsonl")
+    load.add_argument(
+        "--connections", type=Path, help="also load how they are connected: data/connections.jsonl"
+    )
     args = parser.parse_args(argv)
 
     if args.command == "migrate":
@@ -34,13 +44,21 @@ def main(argv: list[str] | None = None) -> int:
         fetch_aliases(records)
         write_snapshot(records, args.output)
         print(f"wrote {len(records)} events to {args.output}")
+    elif args.command == "fetch-connections":
+        with args.events.open(encoding="utf-8") as handle:
+            connections = fetch_connections(json.loads(line) for line in handle if line.strip())
+        write_connections(connections, args.output)
+        print(f"wrote {len(connections)} connections to {args.output}")
     elif args.command == "import":
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
             migrate(conn)
             conn.commit()  # a migration's table locks must not block readers during the import
             result = import_snapshot(conn, args.snapshot)
+            connected = import_connections(conn, args.connections) if args.connections else None
             conn.commit()
         print(f"imported {result.imported} events, skipped {result.skipped} undatable")
+        if connected is not None:
+            print(f"imported {connected} connections")
     return 0
 
 
