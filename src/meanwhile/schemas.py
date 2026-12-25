@@ -80,7 +80,8 @@ class Meanwhile(BaseModel):
     )
     regions: list[RegionEvents] = Field(
         description="Regions other than the event's own that have events in the period, "
-        "alphabetically. Events with no known region are not included."
+        "alphabetically. An event across three or more regions with no single location is "
+        "compared with every region. Events with no known region are not included."
     )
 
 

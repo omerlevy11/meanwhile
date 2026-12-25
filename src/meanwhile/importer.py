@@ -24,13 +24,13 @@ _REGION_ALIASES = {
 
 _UPSERT = """
 INSERT INTO events (
-    wikidata_id, label, description, event_type,
+    wikidata_id, label, aliases, description, event_type,
     start_year, start_month, start_day, start_precision,
     end_year, end_month, end_day, end_precision, calendar,
     earliest_year, latest_year,
     location, countries, regions, sitelinks, wikipedia_url
 ) VALUES (
-    %(wikidata_id)s, %(label)s, %(description)s, %(event_type)s,
+    %(wikidata_id)s, %(label)s, %(aliases)s, %(description)s, %(event_type)s,
     %(start_year)s, %(start_month)s, %(start_day)s, %(start_precision)s,
     %(end_year)s, %(end_month)s, %(end_day)s, %(end_precision)s, %(calendar)s,
     %(earliest_year)s, %(latest_year)s,
@@ -40,6 +40,7 @@ INSERT INTO events (
 )
 ON CONFLICT (wikidata_id) DO UPDATE SET
     label = EXCLUDED.label,
+    aliases = EXCLUDED.aliases,
     description = EXCLUDED.description,
     event_type = EXCLUDED.event_type,
     start_year = EXCLUDED.start_year,
@@ -110,7 +111,7 @@ def record_to_row(record: dict[str, Any]) -> dict[str, Any] | None:
         return None
     end = _parse(record.get("end"))
     if end is not None and end.year_range()[1] < start.year_range()[0]:
-        end = None  # An end before the start is a data error; don't trust it.
+        return None  # One of the two is wrong, and we can't tell which.
 
     earliest, latest = start.year_range()
     if end is not None:
@@ -120,6 +121,7 @@ def record_to_row(record: dict[str, Any]) -> dict[str, Any] | None:
     return {
         "wikidata_id": record["qid"],
         "label": _label(record),
+        "aliases": record.get("aliases") or [],
         "description": record.get("description") or None,
         "event_type": record["event_type"],
         "start_year": start.year,
